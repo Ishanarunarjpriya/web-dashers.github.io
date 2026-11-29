@@ -2793,6 +2793,11 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           selectedIcon.setVisible(true).setTexture(this.textures.exists("custom_cube_icon_hd") ? "custom_cube_icon_hd" : "custom_cube_icon").setTint(0xffffff);
           const cs = Math.min(80 / (selectedIcon.width || 80), 80 / (selectedIcon.height || 80)) * 0.85;
           selectedIcon.setScale(cs);
+          selectedIcon.setY(previewY);
+          const glowInfo = getAtlasFrame(this, "player_02_glow_001.png");
+          if (glowInfo && window.iconGlowEnabled) {
+              selectedIconGlow.setTexture(glowInfo.atlas, glowInfo.frame).setScale(selectedIcon.displayWidth / 60).setPosition(selectedIcon.x, selectedIcon.y).setTint(window.iconGlowColor).setVisible(true);
+          }
           selectedIconExtra.setVisible(false);
           selectedIconWhite.setVisible(false);
           return;
@@ -3561,10 +3566,15 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             const pvSize = _pv(tab).size * previewScale;
             const y = -167.5 + _pv(tab).y * previewScale;
             if (tab === "icon" && window.customCubeIconSrc && this.textures.exists("custom_cube_icon")) {
-              const img = this.add.image(x, y, this.textures.exists("custom_cube_icon_hd") ? "custom_cube_icon_hd" : "custom_cube_icon");
-              img.setScale(Math.min(80 / (img.width || 80), 80 / (img.height || 80)) * 0.85 * previewScale);
-              previews.add(img);
-              return;
+                const img = this.add.image(x, y, this.textures.exists("custom_cube_icon_hd") ? "custom_cube_icon_hd" : "custom_cube_icon");
+                img.setScale(Math.min(80 / (img.width || 80), 80 / (img.height || 80)) * 0.85 * previewScale);
+                const glowInfo = getAtlasFrame(this, "player_02_glow_001.png");
+                if (glowInfo && window.iconGlowEnabled) {
+                    const glow = this.add.image(x, y, glowInfo.atlas, glowInfo.frame).setScale(img.displayWidth / 60).setTint(window.iconGlowColor);
+                    previews.add(glow);
+                }
+                previews.add(img);
+                return;
             }
             if (_isSegmentedIconTab(tab)) {
               const icon = _createSegmentedIconComposite(tab, frame, x, y, pvSize, 0, false);
@@ -4705,15 +4715,15 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       const _0xf70e04 = 320;
       const _0x4eb71b = screenWidth - 40;
       this._pauseContainer = this.add.container(0, 0).setScrollFactor(0).setDepth(100);
-  
+
       const _0x505665 = this.add.rectangle(textureY, _0xf70e04, screenWidth, screenHeight, 0, 75 / 255);
       _0x505665.setInteractive();
       this._pauseContainer.add(_0x505665);
-  
+
       const _0x103191 = this.textures.get("square04_001").source[0].width * 0.325;
       const _0x954813 = this._drawScale9(textureY, _0xf70e04, _0x4eb71b, 600, "square04_001", _0x103191, 0, 150 / 255);
       this._pauseContainer.add(_0x954813);
-  
+
       const _0x3874ed = this.scale.isFullscreen;
       const _0x426993 = this.add.image(textureY - _0x4eb71b / 2 + 40, 60, "GJ_WebSheet", _0x3874ed ? "toggleFullscreenOff_001.png" : "toggleFullscreenOn_001.png").setScale(0.64).setInteractive();
       this._expandHitArea(_0x426993, 2.5);
@@ -4724,18 +4734,18 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         this._expandHitArea(_0x426993, 2.5);
         this._toggleFullscreen();
       });
-  
+
       const settingsBtn = this.add.image(textureY + _0x4eb71b / 2 - 60, 80, 'GJ_GameSheet03', "GJ_optionsBtn_001.png").setScale(0.64).setInteractive();
       this._expandHitArea(settingsBtn, 2.5);
       this._pauseContainer.add(settingsBtn);
       this._makeBouncyButton(settingsBtn, 0.64, () => this._buildSettingsPopup());
-  
+
       this._macroBtn = this.add.image(textureY + _0x4eb71b / 2 - 60, 150, "macroBot").setScale(0.4).setInteractive();
       this._pauseContainer.add(this._macroBtn);
       this._makeBouncyButton(this._macroBtn, 0.4, () => this._buildMacroPopup());
-  
+
       this._pauseContainer.add(this.add.bitmapText(textureY, 65, "bigFont", window.currentlevel[1], 40).setOrigin(0.5, 0.5));
-  
+
       const _0x21dacf = 170;
       const _0x46bab2 = this._bestPercent || 0;
       const _0x38b8d1 = this.add.image(textureY, _0x21dacf, "GJ_WebSheet", "GJ_progressBar_001.png").setTint(0).setAlpha(125 / 255);
@@ -4749,7 +4759,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._pauseContainer.add(_0x3d0987);
       this._pauseContainer.add(this.add.bitmapText(textureY, _0x21dacf, "bigFont", _0x46bab2 + "%", 30).setOrigin(0.5, 0.5).setScale(0.7));
       this._pauseContainer.add(this.add.bitmapText(textureY, 130, "bigFont", "Normal Mode", 30).setOrigin(0.5, 0.5).setScale(0.78));
-  
+
       const _pausePractPct = this._practiceBestPercent || 0;
       const _pausePractBarY = 255;
       const _pausePractBarImg = this.add.image(textureY, _pausePractBarY, "GJ_WebSheet", "GJ_progressBar_001.png").setTint(0).setAlpha(125 / 255);
@@ -4763,7 +4773,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._pauseContainer.add(_pausePractFg);
       this._pauseContainer.add(this.add.bitmapText(textureY, _pausePractBarY, "bigFont", _pausePractPct + "%", 30).setOrigin(0.5, 0.5).setScale(0.7));
       this._pauseContainer.add(this.add.bitmapText(textureY, _pausePractBarY - 40, "bigFont", "Practice Mode", 30).setOrigin(0.5, 0.5).setScale(0.78));
-  
+
       const _0x4791ac = [
           { frame: this._practicedMode.practiceMode ? "GJ_normalBtn_001.png" : "GJ_practiceBtn_001.png", atlas: "GJ_GameSheet03", action: null },
           { frame: "GJ_playBtn2_001.png", atlas: "GJ_WebSheet", action: () => this._resumeGame() },
@@ -4784,15 +4794,15 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               this._restartLevel();
           }}
       ];
-  
+
       const _0x25aa59 = _0x4791ac.map(btn => this.textures.getFrame(btn.atlas, btn.frame)?.width || 123);
       let _0x599a9b = textureY - (_0x25aa59.reduce((a, b) => a + b, 0) + (_0x4791ac.length - 1) * 40) / 2;
-  
+
       for (let i = 0; i < _0x4791ac.length; i++) {
           const item = _0x4791ac[i];
           const width = _0x25aa59[i];
           const btn = this.add.image(_0x599a9b + width / 2, 390, item.atlas, item.frame).setInteractive();
-  
+
           if (item.action === null) {
               this._pausePracticeBtn = btn;
               this._makeBouncyButton(btn, 1, () => {
@@ -4811,12 +4821,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           this._pauseContainer.add(btn);
           _0x599a9b += width + 40;
       }
-  
+
       const _0x1008ae = 530;
       const _0x22b43a = 0.7;
       const _0x41925a = this.textures.getFrame("GJ_WebSheet", "slidergroove.png");
       const _0x372782 = _0x41925a ? _0x41925a.width : 420;
-  
+
       const createSlider = (posX, iconFrame, initialVal, setter) => {
           this._pauseContainer.add(this.add.image(posX - 180 - 5, _0x1008ae, "GJ_WebSheet", iconFrame).setScale(1.2));
           const barMaxW = (_0x372782 - 8) * _0x22b43a;
@@ -4825,7 +4835,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           const fillBar = this.add.tileSprite(barStartX, _0x1008ae, fillW > 0 ? fillW : 1, 11.2, "sliderBar").setOrigin(0, 0.5);
           this._pauseContainer.add(fillBar);
           this._pauseContainer.add(this.add.image(posX, _0x1008ae, "GJ_WebSheet", "slidergroove.png").setScale(_0x22b43a));
-  
+
           const thumb = this.add.image(barStartX + fillW, _0x1008ae, "GJ_WebSheet", "sliderthumb.png").setScale(_0x22b43a).setInteractive({ draggable: true });
           this._pauseContainer.add(thumb);
           thumb.on("drag", (p, dragX) => {
@@ -4835,7 +4845,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               setter(pct < 0.03 ? 0 : pct);
           });
       };
-  
+
       createSlider(textureY - 200, "gj_songIcon_001.png", this._audio.getUserMusicVolume(), v => this._audio.setUserMusicVolume(v));
       createSlider(textureY + 200, "GJ_sfxIcon_001.png", this._sfxVolume, v => {
           this._sfxVolume = v;
@@ -4874,26 +4884,26 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         centerY = SETTINGS_LAYOUT.centerY,
         panelWidth = SETTINGS_LAYOUT.panelWidth,
         panelHeight = SETTINGS_LAYOUT.panelHeight;
-  
+
       this._settingsPopup = this.add.container(0, 0).setScrollFactor(0).setDepth(250);
-  
+
       const dim = this.add.rectangle(centerX, centerY, screenWidth, screenHeight, 0, 150 / 255).setInteractive();
       this._settingsPopup.add(dim);
-  
+
       const innerContainer = this.add.container(centerX, centerY).setScale(0);
       this._settingsPopup.add(innerContainer);
-  
+
       const corner = 0.325 * this.textures.get("GJ_square67").source[0].width;
       const panel = this._drawScale9(0, 0, panelWidth, panelHeight, 'GJ_square67', corner, 16777215, 1);
       innerContainer.add(panel);
-  
+
       const closeBtn = this.add.image(-(panelWidth / 2) + 10, -(panelHeight / 2) + 10, 'GJ_WebSheet', "GJ_closeBtn_001.png").setScale(0.8).setInteractive();
       innerContainer.add(closeBtn);
       this._makeBouncyButton(closeBtn, 0.8, () => {
           this._settingsPopup.destroy();
           this._settingsPopup = null;
       });
-  
+
       const pages = ["Gameplay", "Visual", "Performance"];
       let currentPage = 0;
       const tabY = -(panelHeight / 2) + 45;
@@ -4925,24 +4935,24 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       const startY = SETTINGS_LAYOUT.startY;
       let pageContainer = this.add.container(0, 0);
       innerContainer.add(pageContainer);
-  
+
       const createToggle = (container, x, y, label, getVal, setVal, callback, fontSize, hasInfoBox, infoText) => {
          if (fontSize === undefined) fontSize = SETTINGS_LAYOUT.toggleFontSize;
           if (hasInfoBox === undefined) hasInfoBox = false;
           if (infoText === undefined) infoText = null;
-  
+
           var isOn = getVal();
           var checkTexture = isOn ? "GJ_checkOn_001.png" : "GJ_checkOff_001.png";
           var check = this.add.image(x + checkOffset, y, "GJ_GameSheet03", checkTexture).setScale(SETTINGS_LAYOUT.toggleCheckScale).setInteractive();
           var txt = this.add.bitmapText(x + textOffset, y, "bigFont", label, fontSize).setOrigin(0, 0.5);
           container.add([check, txt]);
-  
+
           if (hasInfoBox) {
               if (infoText) {
                   createInfoButton(container, x + checkOffset - 34, y - 30, infoText, 0.45);
               }
           }
-  
+
             this._makeBouncyButton(check, SETTINGS_LAYOUT.toggleCheckScale, () => {
               var current = getVal();
               setVal(!current);
@@ -4956,12 +4966,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               }
           });
       };
-  
+
       function TextToSay(key) {
           var normalized = String(key).replace(/[^a-z0-9]/gi, "").toLowerCase();
           return String(key);
       }
-  
+
       var infotextstrings = {
           "Enable Portal Guide": "Enables extra indicators on portals.",
           "Enable Orb Guide": "Enables extra indicators on orbs.",
@@ -4987,7 +4997,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
          "Hide Pause Button": "Hides the pause button during gameplay. Prevents accidental clicks.",
         "Hide Practice UI": "Hides the checkpoint buttons in practice mode."
       };
-  
+
       const createInfoButton = (container, x, y, infoTextOrKey, scale) => {
           var key = String(infoTextOrKey || "");
           var words = TextToSay(key);
@@ -5001,12 +5011,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           if (!infoText) {
               return;
           }
-  
+
           var infoButton = this.add.image(x, y, "GJ_GameSheet03", "GJ_infoIcon_001.png");
           infoButton.setScale(scale || 0.45);
           infoButton.setInteractive();
           container.add(infoButton);
-  
+
           this._makeBouncyButton(infoButton, scale, () => {
               this.InfoBoxDoAThing(infoText);
           });
@@ -5014,37 +5024,37 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       const createNumberInput = (container, x, y, label, getVal, setVal, minVal = 0, maxVal = 20, integer = true, hasInfoBox = false, infoText = null) => {
          const txt = this.add.bitmapText(x + textOffset, y, "bigFont", label, SETTINGS_LAYOUT.numberLabelFontSize).setOrigin(0, 0.5);
           container.add(txt);
-  
+
           if (hasInfoBox) {
               if (infoText) {
                   createInfoButton(container, x + checkOffset - 38, y - 32, infoText, 0.45);
               }
           }
-  
+
           const boxX = x + checkOffset;
           const boxY = y;
           const boxW = SETTINGS_LAYOUT.numberBoxW;
           const boxH = SETTINGS_LAYOUT.numberBoxH;
-  
+
           const bgBoxGraphics = this.add.graphics();
           bgBoxGraphics.fillStyle(0x222222, 0.5);
           bgBoxGraphics.fillRoundedRect(boxX - boxW / 2, boxY - boxH / 2, boxW, boxH, SETTINGS_LAYOUT.numberBoxRadius);
           container.add(bgBoxGraphics);
-  
+
           const hitArea = this.add.rectangle(boxX, boxY, boxW, boxH, 0x000000, 0)
               .setOrigin(0.5)
               .setInteractive({ useHandCursor: true });
           container.add(hitArea);
-  
+
           let initialVal = getVal();
           if (initialVal === undefined || initialVal === null) initialVal = minVal;
            const valueTxt = this.add.bitmapText(boxX, boxY, "bigFont", initialVal.toString(), SETTINGS_LAYOUT.numberValueFontSize)
               .setOrigin(0.5);
           container.add(valueTxt);
-  
+
           let isFocused = false;
           let internalString = initialVal.toString();
-  
+
           const updateDisplay = () => {
               if (isFocused) {
                   valueTxt.setText(internalString + "|");
@@ -5052,10 +5062,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
                   valueTxt.setText(internalString || " ");
               }
           };
-  
+
           const commitValue = () => {
               isFocused = false;
-  
+
               let val;
               if (integer) {
                   val = parseInt(internalString, 10);
@@ -5063,30 +5073,30 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
                   val = parseFloat(internalString);
               }
               if (isNaN(val)) val = minVal;
-  
+
               if (val < minVal) val = minVal;
               if (val > maxVal) val = maxVal;
-  
+
               internalString = integer ? String(Math.round(val)) : String(val);
               valueTxt.setText(internalString);
-  
+
               setVal(val);
               if (this._saveSettings) this._saveSettings();
           };
-  
+
           hitArea.on('pointerdown', (pointer, localX, localY, event) => {
               if (event) event.stopPropagation();
-  
+
               if (window._activeCustomInput && window._activeCustomInput !== commitValue) {
                   window._activeCustomInput();
               }
-  
+
               isFocused = true;
               window._activeCustomInput = commitValue;
-  
+
               internalString = "";
               updateDisplay();
-  
+
               let mobileInput = document.getElementById('phaser-mobile-input');
               if (!mobileInput) {
                 mobileInput = document.createElement('input');
@@ -5101,21 +5111,21 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
                 mobileInput.style.height = '1px';
                 document.body.appendChild(mobileInput);
               }
-  
+
               mobileInput.value = "";
               mobileInput.focus();
-  
+
               mobileInput.oninput = () => {
                 internalString = mobileInput.value;
                 updateDisplay();
              };
-  
+
             mobileInput.onkeydown = (e) => {
               if (e.key === 'Enter') {
                 mobileInput.blur();
               }
             };
-  
+
             mobileInput.onblur = () => {
               commitValue();
               isFocused = false;
@@ -5123,7 +5133,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
                 mobileInput.parentNode.removeChild(mobileInput);
               }
             };
-  
+
             const removeMobileFocus = () => {
               if (document.activeElement === mobileInput) {
                 mobileInput.blur();
@@ -5132,33 +5142,33 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             };
             window.addEventListener('pointerdown', removeMobileFocus);
           });
-  
+
           const outsideClickListener = () => {
               if (isFocused) commitValue();
           };
           dim.on('pointerdown', outsideClickListener);
-  
+
           const keydownListener = (event) => {
               if (!isFocused) return;
-  
+
               const key = event.key;
-  
+
               if (key === "Enter") {
                   event.preventDefault();
                   commitValue();
                   return;
               }
-  
+
               if (key === "Backspace") {
                   event.preventDefault();
                   internalString = internalString.slice(0, -1);
                   updateDisplay();
                   return;
               }
-  
+
               if (/^[0-9.]$/.test(key)) {
                   event.preventDefault();
-  
+
                   if (integer) {
                       if (key === ".") return;
                       internalString += key;
@@ -5171,13 +5181,13 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
                           internalString += key;
                       }
                   }
-  
+
                   updateDisplay();
               }
           };
-  
+
           window.addEventListener('keydown', keydownListener);
-  
+
           const originalDestroy = container.destroy;
           container.destroy = (...args) => {
               window.removeEventListener('keydown', keydownListener);
@@ -5188,7 +5198,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               originalDestroy.apply(container, args);
           };
       };
-  
+
       const buildGameplayPage = (container) => {
           createToggle(container, column1X, startY, "Show Percentage",
               () => window.showPercentage,
@@ -5198,7 +5208,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               true,
               "Show Percentage"
           );
-  
+
           createToggle(container, column1X, startY + spacingY, "Percentage Decimals",
               () => window.percentageDecimals,
               (v) => window.percentageDecimals = v,
@@ -5207,7 +5217,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               true,
               "Percentage Decimals"
           );
-  
+
           createToggle(container, column1X, startY + (spacingY * 2), "Progress Bar",
               () => window.progressBar,
               (v) => window.progressBar = v,
@@ -5216,7 +5226,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
              true,
             "Progress Bar"
           );
-  
+
             createToggle(container, column1X, startY + (spacingY * 3), "Noclip",
               () => window.noClip,
               (v) => window.noClip = v,
@@ -5225,7 +5235,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               25,
              "Noclip"
           );
-  
+
             createToggle(container, column1X, startY + (spacingY * 4), "Noclip Accuracy",
               () => window.noClipAccuracy,
               (v) => window.noClipAccuracy = v,
@@ -5234,7 +5244,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               true,
              "Noclip Accuracy"
           );
-  
+
           createToggle(container, column1X, startY + (spacingY * 5), "Macro Bot",
               () => window.macroBot,
               (v) => window.macroBot = v,
@@ -5243,7 +5253,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               true,
               "Macro Bot"
           );
-  
+
           createToggle(container, column2X, startY + spacingY, "Practice Music Sync",
               () => window.practiceMusicSync,
               (v) => {
@@ -5258,7 +5268,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               true,
               "Practice Music Bypass"
           );
-  
+
           createToggle(container, column2X, startY + (spacingY * 3), "Hide Pause Button",
             () => window.hidePauseBtn,
             (v) => {
@@ -5274,7 +5284,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             true,
             "Hide Pause Button"
           );
-  
+
           createToggle(container, column2X, startY + (spacingY * 4), "Hide Practice UI",
             () => window.hidePracticeUI,
             (v) => {
@@ -5286,7 +5296,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           true,
           "Hide Practice UI"
         );
-  
+
         createNumberInput(container, column2X, startY + (spacingY * 2), "Respawn Delay (s)",
           () => window.respawnDelay,
           (v) => { window.respawnDelay = v; },
@@ -5294,7 +5304,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           10,
           false
         );
-  
+
         createNumberInput(container, column2X, startY, "Speedhack",
           () => window.speedHack,
           (v) => window.speedHack = v,
@@ -5302,9 +5312,9 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           10,
           false
         );
-  
+
       };
-  
+
       const buildVisualPage = (container) => {
           createToggle(container, column1X, startY, "Show Hitboxes",
               () => window.showHitboxes,
@@ -5320,7 +5330,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               25,
               "Show Hitboxes"
           );
-  
+
           createToggle(container, column1X, startY + (spacingY), "Hitbox Trail",
               () => window.showHitboxTrail,
               (v) => window.showHitboxTrail = v,
@@ -5329,7 +5339,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               25,
               "Hitbox Trail"
           );
-  
+
           createToggle(container, column1X, startY + (spacingY * 2), "Hitboxes on Death",
               () => window.hitboxesOnDeath,
               (v) => window.hitboxesOnDeath = v,
@@ -5338,7 +5348,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               true,
               "Hitboxes on Death"
           );
-  
+
           createToggle(container, column1X, startY + (spacingY * 3), "Show FPS",
               () => this._fpsText.visible,
               (v) => this._fpsText.visible = v,
@@ -5347,7 +5357,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               25,
               "Show FPS"
           );
-  
+
           createToggle(container, column1X, startY + (spacingY * 4), "Solid Wave Trail",
               () => window.solidWave,
               (v) => window.solidWave = v,
@@ -5356,7 +5366,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               true,
               "Solid Wave Trail"
           );
-  
+
           createToggle(container, column1X, startY + (spacingY * 5), "Show CPS",
               () => window.showCPS,
               (v) => window.showCPS = v,
@@ -5365,7 +5375,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               true,
               "Show CPS"
           );
-  
+
           createToggle(container, column2X, startY, "Show Glow",
               () => window.showGlow,
               (v) => window.showGlow = v,
@@ -5374,7 +5384,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               25,
               "Show Glow"
           );
-  
+
           createToggle(container, column2X, startY + spacingY, "Object ID Labels",
             () => !!window.createObjectIds && !!window.showObjectIds,
             (v) => {
@@ -5402,13 +5412,13 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               () => window.enableMiniIcon,
               (v) => window.enableMiniIcon = v,
               null,
-  
+
               25,
               true,
               "Default Mini Icon"
           );
       };
-  
+
           const buildPerformancePage = (container) => {
           createNumberInput(container, column1X, startY, "Cull Distance",
             () => (typeof window.cullDistance !== 'undefined' ? window.cullDistance : 3),
@@ -5420,7 +5430,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             "Cull Distance"
           );
       };
-  
+
       const buildPage = (idx) => {
           pageContainer.destroy();
           pageContainer = this.add.container(0, 0);
@@ -5433,20 +5443,20 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             ...def,
             open: i === 0 ? () => this._buildStartPosPopup() : () => this._buildKeybindsPopup()
           }));
-  
+
           const popupBtnBorder = this.textures.get("GJ_button05").source[0].width * 0.3;
-  
+
         popupBtns.forEach((def) => {
           const btn = this.add.nineslice(def.x, tabY, "GJ_button05", null, def.w, SETTINGS_LAYOUT.popupBtnHeight, popupBtnBorder, popupBtnBorder, popupBtnBorder, popupBtnBorder).setOrigin(0.5).setInteractive();
           const lbl = this.add.bitmapText(def.x, tabY - 2, "goldFont", def.label, def.fontSize).setOrigin(0.5);
-  
+
           pageContainer.add([btn, lbl]);
           btn._bouncyVisualTargets = [btn, lbl];
           this._makeBouncyButton(btn, 1, () => (def.delay ? this.time.delayedCall(def.delay, def.open) : def.open()));
         });
       };
       buildPage(0);
-  
+
       this.tweens.add({
           targets: innerContainer,
           scale: 1,
@@ -5728,10 +5738,11 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       { text: "bog, AntiMatter, and arbstro", scale: 0.7, font: "goldFont" },
       { text: "Contributors:", scale: 0.9, font: "bigFont" },
       { text: "t0nchi7, Itzar, zainojdaf,", scale: 0.7, font: "goldFont" },
-      { text: "Ameth7st, and CoraBitz", scale: 0.7, font: "goldFont" },
+      { text: "Ameth7st, CoraBitz,", scale: 0.7, font: "goldFont" },
+      { text: "and The Altruist", scale: 0.7, font: "goldFont" },
       { text: "we love you cora <3", scale: 0.4, font: "bigFont" },
       { text: "Playtesters:", scale: 0.9, font: "bigFont" },
-      { text: "Ameth7st, Altruist,", scale: 0.7, font: "goldFont" },
+      { text: "Ameth7st, The Altruist,", scale: 0.7, font: "goldFont" },
       { text: "and Piefaceluke", scale: 0.7, font: "goldFont" },
       { text: "© 2026 RobTop Games. All rights reserved.", scale: 0.4, font: "Arial", color: 0x000000 },
     ];
@@ -6060,30 +6071,30 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       if (this._reqpopup) {
         return;
       }
-  
+
       const xPos = screenWidth / 2;
       const centerY = screenHeight / 2;
       const popupWidth = 500;
       const popupContentHeight = 200;
       this._reqpopup = this.add.container(0, 0).setScrollFactor(0).setDepth(1000);
-  
+
       const background = this.add.rectangle(xPos, centerY, screenWidth, screenHeight, 0, 100 / 255).setInteractive();
       this._reqpopup.add(background);
-  
+
       const bounceContainer = this.add.container(xPos, centerY).setScale(0);
       this._reqpopup.add(bounceContainer);
-  
+
       const cornerRadius = this.textures.get("GJ_square02").source[0].width * 0.325;
       const popupBg = this._drawScale9(0, 0, popupWidth, popupContentHeight, "GJ_square02", cornerRadius, 16777215, 1);
       bounceContainer.add(popupBg);
-  
+
       const closeBtn = this.add.image(-(popupWidth / 2) + 20, -(popupContentHeight / 2) + 20, "GJ_WebSheet", "GJ_closeBtn_001.png").setScale(1).setInteractive();
       bounceContainer.add(closeBtn);
       this._makeBouncyButton(closeBtn, 1, () => this._closeReqPopup());
-  
+
       const allroadsleadtoparticles = this.add.image(0, 100, "GJ_GameSheet03", "GJ_timeIcon_001.png").setOrigin(0.5).setSize(1.5);
       bounceContainer.add(allroadsleadtoparticles);
-  
+
       const text = this.add.text(0, popupContentHeight / 2 - 150, "Coming in another pr later!-", {
         fontFamily: "Arial",
         fontSize: "22px",
@@ -6091,7 +6102,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         align: "center"
       }).setOrigin(0.5, 0.5);
       bounceContainer.add(text);
-  
+
       const text1 = this.add.text(0, popupContentHeight / 2 - 100, "This is still being worked on.", {
         fontFamily: "Arial",
         fontSize: "26px",
@@ -6099,7 +6110,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         align: "center"
       }).setOrigin(0.5, 0.5);
       bounceContainer.add(text1);
-  
+
       const text2 = this.add.text(0, popupContentHeight / 2 - 50, "Expect this to be finished with particles.", {
         fontFamily: "Arial",
         fontSize: "17px",
@@ -6107,7 +6118,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         align: "center"
       }).setOrigin(0.5, 0.5);
       bounceContainer.add(text2);
-  
+
       this.tweens.add({
         targets: bounceContainer,
         scale: { from: 0, to: 1 },
@@ -8110,19 +8121,19 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   this._startPosPopup.add(dim);
   const inner = this.add.container(centerX, centerY);
   this._startPosPopup.add(inner);
-  
+
   const panelTex = this.textures.exists("GJ_square67") ? "GJ_square67" : "GJ_square67";
   const corner = 0.325 * this.textures.get(panelTex).source[0].width;
   inner.add(this._drawScale9(0, 0, panelW, panelH, panelTex, corner, 16777215, 1));
-  
+
   const closeBtn = this.add.image(-(panelW / 2) + 10, -(panelH / 2) + 10, "GJ_WebSheet", "GJ_closeBtn_001.png").setScale(0.8).setInteractive();
   inner.add(closeBtn);
   this._makeBouncyButton(closeBtn, 0.8, () => this._closeStartPosPopup());
-  
+
   const titleY = -(panelH / 2) + 45;
   const titleLbl = this.add.bitmapText(0, titleY - 2, "goldFont", "StartPos", 34).setOrigin(0.5);
   inner.add(titleLbl);
-  
+
   const checkX = -270, labelX = -220;
   const addToggle = (y, label, infoKey, getVal, setVal, callback) => {
     const check = this.add.image(checkX, y, "GJ_GameSheet03", getVal() ? "GJ_checkOn_001.png" : "GJ_checkOff_001.png").setScale(0.8).setInteractive();
@@ -8137,7 +8148,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       if (this._saveSettings) this._saveSettings();
     });
   };
-  
+
   addToggle(-135, "StartPos Switcher", "Switches between start positions in a level.",
     () => !!window.startPosSwitcher,
     (v) => { window.startPosSwitcher = v; },
@@ -8149,7 +8160,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   addToggle(-65, "Smart StartPos", "This is the info message",
     () => !!window.smartStartPos,
     (v) => { window.smartStartPos = v; });
-  
+
   const sliderY = 15;
   const sliderScale = 0.7;
   inner.add(this.add.bitmapText(labelX - 50, sliderY, "bigFont", "Opacity", 25).setOrigin(0, 0.5));
@@ -8165,7 +8176,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   const thumb = this.add.image(barStartX + startFrac * barMaxW, sliderY, "GJ_WebSheet", "sliderthumb.png").setScale(sliderScale).setInteractive({ draggable: true });
   const pctLbl = this.add.bitmapText(sliderCX + grooveW * sliderScale / 2 + 60, sliderY, "bigFont", Math.round(window.startPosOpacity * 100) + "%", 25).setOrigin(0.5);
   inner.add([fillBar, groove, thumb, pctLbl]);
-  
+
   const previewY = 170;
   const previewW = 560, previewH = 150;
   const previewBg = this.add.graphics();
@@ -8173,7 +8184,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   const bgObject = previewBgTexture
     ? this.add.nineslice(0, previewY, previewBgTexture, null, previewW, previewH, 16, 16, 16, 16)
     : previewBg;
-  
+
   inner.add(bgObject);
   inner.add(this.add.bitmapText(-previewW / 2 + 16, previewY - previewH / 2 + 20, "goldFont", "Preview", 22).setOrigin(0, 0.5));
   const previewGui = this.add.container(0, previewY + 14);
@@ -8183,7 +8194,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   previewGui.add([pLeft, pRight, pText]);
   previewGui.setAlpha(window.startPosOpacity);
   inner.add(previewGui);
-  
+
   thumb.on("drag", (_p, dragX) => {
     thumb.x = Phaser.Math.Clamp(dragX, barStartX, barStartX + barMaxW);
     const frac = (thumb.x - barStartX) / barMaxW;
@@ -8194,7 +8205,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     if (this._startPosGui) this._startPosGui.setAlpha(window.startPosOpacity);
   });
   thumb.on("dragend", () => { if (this._saveSettings) this._saveSettings(); });
-  
+
   }
   _getSmartStartPosSettings(pos) {
   const header = window.settingsMap || {};
@@ -8310,7 +8321,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     { id: "zoomOut", label: "Zoom Out", cat: "view" },
     { id: "toggleUI", label: "Toggle UI", cat: "view" },
   ];
-  
+
   const _formatKey = (code) => window.kbLabel(code);
   const _openKeybindEdit = (def, ki, rowIdx) => {
     if (this._kbSub) return;
@@ -8413,7 +8424,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
         _buildRow(rowIdx);
       });
     }
-  
+
     this._kbSub = {
       isCapturing: () => false,
       cancelCapture: () => {},
@@ -8426,21 +8437,21 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   const listH = listBot - listTop;
   const listW = panelW - 60;
   const ROW_H = 72;
-  
+
   const maskGfx = this.add.graphics();
   maskGfx.fillStyle(0xffffff);
   maskGfx.fillRect(centerX - listW / 2, centerY + listTop, listW, listH);
   const maskGeom = maskGfx.createGeometryMask();
   maskGfx.setVisible(false);
-  
+
   const listContainer = this.add.container(0, 0);
   inner.add(listContainer);
   listContainer.setMask(maskGeom);
-  
+
   let scrollY = 0;
   const ROW_GAP = 6;
   const ROW_RADIUS = 10;
-  
+
   const KB_TABS = [
     { label: "Gameplay", cat: "gameplay", w: 150 },
     { label: "Practice", cat: "practice", w: 140 },
@@ -8453,11 +8464,11 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   let defs = [];
   let totalContentH = 0;
   let maxScroll = 0;
-  
+
   const MAX_KEYS = 4;
   const BTN_H = 48;
   const PLUS_W = 58;
-  
+
   const NAME_X = 22;
   const NAME_Y = 0;
   const NAME_SIZE = 28;
@@ -8473,19 +8484,19 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   const LABEL_MAX_W = 230;
   const btn04Border = Math.min((this.textures.get("GJ_button04")?.source[0].width || 40) * 0.3, BTN_H / 2 - 2);
   const btn01Border = Math.min((this.textures.get("GJ_button01")?.source[0].width || 40) * 0.3, BTN_H / 2 - 2);
-  
+
   const _getKeys = (def) => window.keybinds[def.id] ? [...window.keybinds[def.id]] : [...(window._defaultKeybinds[def.id] || [])];
   const _setKeys = (def, keys) => { window.keybinds[def.id] = [...keys]; this._saveKeybinds(); };
-  
+
   const _inList = () => {
     const p = this.input.activePointer;
     return p.x >= centerX - listW / 2 && p.x <= centerX + listW / 2 &&
       p.y >= centerY + listTop + listOffset && p.y <= centerY + listBot;
   };
-  
+
   let capture = null;
   const rowCtrs = [];
-  
+
   const _buildRow = (i) => {
     const def = defs[i];
     if (rowCtrs[i]) rowCtrs[i].destroy();
@@ -8493,14 +8504,14 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     const rowCtr = this.add.container(0, ry);
     listContainer.add(rowCtr);
     rowCtrs[i] = rowCtr;
-  
+
     const nameLbl = this.add.bitmapText(-listW / 2 + NAME_X, NAME_Y, "bigFont", def.label, NAME_SIZE).setOrigin(0, 0.5);
     if (nameLbl.width * nameLbl.scaleX > LABEL_MAX_W) nameLbl.setScale(LABEL_MAX_W / nameLbl.width);
     rowCtr.add(nameLbl);
-  
+
     const keys = _getKeys(def);
     const isCapturing = capture && capture.i === i;
-  
+
     let cursorX = listW / 2 - ROW_PAD;
     const plusW = PLUS_W;
     const plusBg = this.add.nineslice(cursorX - plusW / 2, 0, "GJ_button01", null, plusW, BTN_H, btn01Border, btn01Border, btn01Border, btn01Border).setOrigin(0.5).setInteractive();
@@ -8511,7 +8522,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       _openKeybindEdit(def, -1, i);
     }, _inList);
     cursorX -= plusW + BTN_GAP;
-  
+
     for (let ki = keys.length - 1; ki >= 0; ki--) {
       const lbl = this.add.bitmapText(0, KEY_TEXT_Y, "bigFont", _formatKey(keys[ki]), KEY_SIZE).setOrigin(0.5);
       if (lbl.width > 110) lbl.setScale(110 / lbl.width);
@@ -8524,7 +8535,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       cursorX -= bw + BTN_GAP;
     }
   };
-  
+
   this._keybindsCaptureHandler = (e) => {
     if (!capture || !this._keybindsPopup) return;
     if (e.code === "Escape") return;
@@ -8541,19 +8552,19 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     _buildRow(i);
   };
   this.input.keyboard.on("keydown", this._keybindsCaptureHandler);
-  
+
   const trackX = listW / 2 - 4;
   let trackH = listH;
   let thumbH = 30;
   const thumb = this.add.rectangle(trackX, listTop, 7, thumbH, 0xffffff, 0.45).setOrigin(0.5, 0);
   inner.add(thumb);
-  
+
   const _updateScroll = () => {
     listContainer.y = -scrollY;
     const pct = maxScroll > 0 ? scrollY / maxScroll : 0;
     thumb.y = listTop + listOffset + pct * (trackH - thumbH);
   };
-  
+
   const _buildList = () => {
     capture = null;
     listContainer.removeAll(true);
@@ -8567,7 +8578,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     listOffset = searchMode ? SEARCH_BAR_H + SEARCH_BAR_GAP : 0;
     const visH = listH - listOffset;
     trackH = visH;
-  
+
     maskGfx.clear();
     maskGfx.fillStyle(0xffffff);
     maskGfx.fillRect(centerX - listW / 2, centerY + listTop + listOffset, listW, visH);
@@ -8589,7 +8600,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     thumb.setVisible(maxScroll > 0);
     _updateScroll();
   };
-  
+
   const TAB_Y = -(panelH / 2) + 45;
   const TAB_H = 55;
   const TAB_GAP = 5;
@@ -8625,9 +8636,9 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     tabBgs.forEach((bg, i) => bg.setTexture(!searchMode && i === currentTab ? "GJ_button02" : "GJ_button05"));
     searchBg.setTexture(searchMode ? "GJ_button02" : "GJ_button05");
   };
-  
+
   const searchBg = this.add.nineslice(tabX + SEARCH_W / 2, TAB_Y, "GJ_button05", null, SEARCH_W, TAB_H, tabBorder, tabBorder, tabBorder, tabBorder).setOrigin(0.5).setInteractive();
-  
+
   const SEARCH_ICON_SCALE = 0.8;
   const SEARCH_ICON_X = 0;
   const SEARCH_ICON_Y = -1;
@@ -8640,7 +8651,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     _refreshTabs();
     _buildList();
   });
-  
+
   const SEARCH_BAR_H = 70;
   const SEARCH_BAR_GAP = 8;
   const SEARCH_BAR_COLOR = 0x252933;
@@ -8651,34 +8662,34 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   const SEARCH_CANCEL_X = listW / 2 - 55;
   const SEARCH_CANCEL_Y = 0;
   const SEARCH_CANCEL_H = 40;
-  
+
   let _srchText = "";
   let _srchFocused = false;
   let _srchCursorVis = false;
   let _srchCursorTmr = null;
-  
+
   const searchUI = this.add.container(0, listTop + SEARCH_BAR_H / 2);
   inner.add(searchUI);
-  
+
   const searchBar = this.add.graphics();
   searchBar.fillStyle(SEARCH_BAR_COLOR, 1);
   searchBar.fillRoundedRect(-listW / 2, -SEARCH_BAR_H / 2, listW, SEARCH_BAR_H, ROW_RADIUS);
   searchUI.add(searchBar);
-  
+
   const _srchTextMaxW = listW - 220;
   const srchPlaceholder = this.add.bitmapText(0, 0, "bigFont", SEARCH_PLACEHOLDER, SEARCH_TEXT_SIZE)
     .setOrigin(0.5).setTint(SEARCH_PLACEHOLDER_COLOR);
   searchUI.add(srchPlaceholder);
-  
+
   const srchTyped = this.add.bitmapText(0, 0, "bigFont", "", SEARCH_TEXT_SIZE)
     .setOrigin(0.5, 0.5).setTint(0xffffff).setVisible(false);
   searchUI.add(srchTyped);
-  
+
   const srchCursor = this.add.text(0, 1, "|", {
     fontSize: "30px", fontFamily: "Arial", color: "#92a7c0"
   }).setOrigin(0.5).setVisible(false);
   searchUI.add(srchCursor);
-  
+
   const _srchUpdateDisplay = () => {
     const has = _srchText.length > 0;
     srchPlaceholder.setVisible(!has && !_srchFocused);
@@ -8690,14 +8701,14 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     }
     if (_srchFocused) {
       const textW = has ? srchTyped.displayWidth : 0;
-  
+
       srchCursor.x = textW / 2 + 4;
       srchCursor.setVisible(_srchCursorVis);
     } else {
       srchCursor.setVisible(false);
     }
   };
-  
+
   const _srchStartBlink = () => {
     _srchCursorVis = true;
     _srchUpdateDisplay();
@@ -8709,33 +8720,33 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       }
     });
   };
-  
+
   const _srchStopBlink = () => {
     if (_srchCursorTmr) { _srchCursorTmr.remove(); _srchCursorTmr = null; }
     _srchCursorVis = false;
     srchCursor.setVisible(false);
   };
-  
+
   const _srchFocus = () => {
     if (_srchFocused) return;
     _srchFocused = true;
     _srchStartBlink();
   };
-  
+
   const _srchBlur = () => {
     _srchFocused = false;
     _srchStopBlink();
     _srchUpdateDisplay();
   };
-  
+
   const srchHitZone = this.add.zone(0, 0, listW - 90, SEARCH_BAR_H)
     .setInteractive();
   searchUI.add(srchHitZone);
   srchHitZone.on("pointerdown", () => { if (searchMode) _srchFocus(); });
-  
+
   inner.setInteractive(new Phaser.Geom.Rectangle(-panelW / 2, -panelH / 2, panelW, panelH), Phaser.Geom.Rectangle.Contains);
   inner.on("pointerdown", () => { if (typeof _srchBlur === "function") _srchBlur(); });
-  
+
   const cancelBtn = this.add.image(SEARCH_CANCEL_X, SEARCH_CANCEL_Y, "GJ_GameSheet03", "GJ_longBtn07_001.png").setInteractive();
   const cancelScale = SEARCH_CANCEL_H / cancelBtn.height;
   cancelBtn.setScale(cancelScale);
@@ -8746,21 +8757,21 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     _srchUpdateDisplay();
     _buildList();
   });
-  
+
   searchUI.setVisible(false);
-  
+
   const _refreshSearchText = () => {
-  
+
     _srchUpdateDisplay();
   };
-  
+
   const _srchAllowedChars = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
-  
+
   this._kbSearchHandler = (e) => {
     if (!searchMode || this._kbSub || !this._keybindsPopup) return;
     if (!_srchFocused) return;
     e.stopPropagation();
-  
+
     if (e.key === "Backspace") {
       e.preventDefault();
       if (_srchText.length > 0) {
@@ -8799,21 +8810,21 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
         }
       };
       this.input.keyboard.on("keydown", this._kbSearchHandler);
-  
+
       const settings = this.add.image(SETTINGS_X, TAB_Y, "GJ_GameSheet03", "GJ_optionsBtn02_001.png").setScale(SETTINGS_SCALE);
       this._applyLockedGray(settings);
       inner.add(settings);
-  
+
       _refreshTabs();
       _buildList();
-  
+
       this._kbWheelHandler = (_p, _o, _dx, dy) => {
         if (!this._keybindsPopup) return;
         scrollY = Phaser.Math.Clamp(scrollY + dy * 0.8, 0, maxScroll);
         _updateScroll();
       };
       this.input.on("wheel", this._kbWheelHandler);
-  
+
       this._kbEscape = () => {
         if (capture) {
           const i = capture.i;
@@ -8828,7 +8839,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
         }
         _closePopup();
       };
-  
+
       inner.setScale(1);
     }
   _stopVaultMusic() {
