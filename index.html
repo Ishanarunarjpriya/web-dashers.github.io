@@ -35,7 +35,9 @@
     <!-- workerssdsss nwo-->
     <script>
         (function () {
+            var ISHY_PROXY = "https://ishy-gd-proxy.ishanarunraj.workers.dev";
             var GD_PROXY_HOSTS = [
+                ISHY_PROXY,
                 "https://gd-proxy.webdashers.workers.dev",
                 "https://cold-grass-d871.gn-math-business.workers.dev",
                 "https://webd.ktrio839.workers.dev",
@@ -57,7 +59,13 @@
                 var cleanNew = newHost.replace(/\/$/, "");
                 var path = url.slice(cleanOld.length);
                 if (path.indexOf('/') !== 0) path = '/' + path;
+                if (newHost === ISHY_PROXY && path.indexOf("?url=") === -1) {
+                    return cleanNew + "/?url=" + encodeURIComponent("https://www.boomlings.com/database" + path);
+                }
                 return cleanNew + path;
+            }
+            function isBlockPage(text) {
+                return /^\s*</.test(text) || /^error code/i.test(text);
             }
             window.fetch = function (input, init) {
                 var isRequestObj = (typeof Request !== "undefined") && (input instanceof Request);
@@ -71,20 +79,29 @@
                 }
                 var attempts = 0;
                 var lastError = null;
+                var isAudio = url.indexOf("/audio-proxy?") !== -1;
                 function tryHost(hostIndex) {
                     var host = GD_PROXY_HOSTS[hostIndex];
                     var attemptUrl = withHost(url, oldHost, host);
                     var attemptInput = isRequestObj ? new Request(attemptUrl, input) : attemptUrl;
-
-                    return nativeFetch(attemptInput, init).then(function (res) {
-                        if ((res.status === 429 || res.status === 503) && attempts < GD_PROXY_HOSTS.length - 1) {
-                            attempts++;
-                            var nextIndex = (hostIndex + 1) % GD_PROXY_HOSTS.length;
-                            return tryHost(nextIndex);
-                        }
+                    var canRetry = attempts < GD_PROXY_HOSTS.length - 1;
+                    function next() {
+                        attempts++;
+                        return tryHost((hostIndex + 1) % GD_PROXY_HOSTS.length);
+                    }
+                    function accept(res) {
                         activeIndex = hostIndex;
                         window._gdProxyUrl = host;
                         return res;
+                    }
+
+                    return nativeFetch(attemptInput, init).then(function (res) {
+                        if (!res.ok && canRetry) return next();
+                        if (!res.ok || isAudio) return accept(res);
+                        return res.clone().text().then(function (text) {
+                            if (isBlockPage(text) && canRetry) return next();
+                            return accept(res);
+                        });
                     }, function (err) {
                         lastError = err;
                         if (attempts < GD_PROXY_HOSTS.length - 1) {
