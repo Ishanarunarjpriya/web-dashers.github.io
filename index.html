@@ -99,8 +99,9 @@
                         if (!res.ok && canRetry) return next();
                         if (!res.ok || isAudio) return accept(res);
                         return res.clone().text().then(function (text) {
-                            if (isBlockPage(text) && canRetry) return next();
-                            return accept(res);
+                            if (!isBlockPage(text)) return accept(res);
+                            if (canRetry) return next();
+                            return new Response("-1", { status: 502 });
                         });
                     }, function (err) {
                         lastError = err;
