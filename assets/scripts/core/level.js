@@ -1679,7 +1679,7 @@ window.LevelObject = class LevelObject {
     this._initialColors = {};
     this._initialCopies = {};
     this._initialOpacity = {};
-    this._channelBlending = { 1007: true };
+    this._channelBlending = { 1002: true, 1007: true };
     this._backgroundId = null;
     this._groundId = null;
     if (!settingsStr) return;
