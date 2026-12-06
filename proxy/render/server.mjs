@@ -2,7 +2,17 @@ import http from "node:http";
 import { Readable } from "node:stream";
 
 const GD = "https://www.boomlings.com/database/";
-const PAGES = new Set(["getGJLevels21.php", "downloadGJLevel22.php", "getGJSongInfo.php", "getGJDailyLevel.php"]);
+const PAGES = {
+  "getGJLevels21.php": 300,
+  "downloadGJLevel22.php": 86400,
+  "getGJSongInfo.php": 604800,
+  "getGJDailyLevel.php": 1800,
+};
+const CACHE_LIMIT = 150 * 1024 * 1024;
+const cache = new Map();
+const pending = new Map();
+let cacheBytes = 0;
+let blockedUntil = 0;
 const SONG_HOSTS = [/(^|\.)ngfiles\.com$/, /(^|\.)newgrounds\.com$/, /^geometrydashfiles\.b-cdn\.net$/, /^geometrydashcontent\.b-cdn\.net$/];
 const REDIRECT_HOSTS = [/(^|\.)ngfiles\.com$/, /(^|\.)newgrounds\.com$/, /^geometrydashcontent\.b-cdn\.net$/];
 const AUDIO_WORKERS = [
@@ -30,18 +40,65 @@ async function readBody(req) {
   return body.slice(0, 2000);
 }
 
-async function gd(req, res, page) {
-  if (req.method !== "POST") return send(res, 405, "not allowed");
-  if (!PAGES.has(page)) return send(res, 403, "not allowed");
+function ttlFor(page, body) {
+  if (/levelID=-\d|type=2[123]/.test(body)) return Math.min(PAGES[page], 1800);
+  return PAGES[page];
+}
+
+function remember(key, text, ttl) {
+  const old = cache.get(key);
+  if (old) {
+    cacheBytes -= old.text.length;
+    cache.delete(key);
+  }
+  cache.set(key, { text, expires: Date.now() + ttl * 1000 });
+  cacheBytes += text.length;
+  for (const [k, v] of cache) {
+    if (cacheBytes <= CACHE_LIMIT) break;
+    cacheBytes -= v.text.length;
+    cache.delete(k);
+  }
+}
+
+async function askGd(page, body) {
+  if (Date.now() < blockedUntil) return { status: 429, text: "error code: 1015" };
   const r = await fetch(GD + page, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "" },
-    body: await readBody(req),
+    body,
     signal: AbortSignal.timeout(15000),
   });
   const text = await r.text();
-  if (/^\s*</.test(text)) return send(res, 502, "blocked by the GD server");
-  send(res, r.status, text);
+  if (r.status === 429 || /^error code: 10(15|05|06)/.test(text)) blockedUntil = Date.now() + 30000;
+  return { status: r.status, text };
+}
+
+async function gd(req, res, page) {
+  if (req.method !== "POST") return send(res, 405, "not allowed");
+  if (!PAGES[page]) return send(res, 403, "not allowed");
+  const body = await readBody(req);
+  const key = page + "?" + body.replace(/(^|&)secret=[^&]*/, "");
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return send(res, 200, hit.text, { "X-Proxy-Cache": "HIT" });
+  let job = pending.get(key);
+  if (!job) {
+    job = askGd(page, body).finally(() => pending.delete(key));
+    pending.set(key, job);
+  }
+  let result;
+  try {
+    result = await job;
+  } catch (e) {
+    result = { status: 502, text: "proxy error" };
+  }
+  const good = result.status === 200 && !/^\s*</.test(result.text) && !/^error code/.test(result.text);
+  if (good) {
+    if (result.text !== "-1") remember(key, result.text, ttlFor(page, body));
+    return send(res, 200, result.text, { "X-Proxy-Cache": "MISS" });
+  }
+  if (hit) return send(res, 200, hit.text, { "X-Proxy-Cache": "STALE" });
+  if (/^\s*</.test(result.text)) return send(res, 502, "blocked by the GD server");
+  send(res, result.status === 200 ? 502 : result.status, result.text);
 }
 
 async function workingWorker(songUrl) {
