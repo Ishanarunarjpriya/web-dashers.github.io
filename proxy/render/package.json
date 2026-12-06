@@ -1,0 +1,7 @@
+{
+  "name": "web-dashers-gd-proxy-render",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.mjs" }
+}
