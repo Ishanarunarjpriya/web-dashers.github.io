@@ -287,7 +287,7 @@ class ColorManager {
       if (intensity <= 0) continue;
       if (intensity > 1) intensity = 1;
       const target = p.hsv
-        ? applyChannelHsv(p.copySource > 0 && depth < 8 ? this.getColor(p.copySource, depth + 1) : out, p.hsv)
+        ? applyChannelHsv(p.copySource === id ? color : (p.copySource > 0 && depth < 8 ? this.getColor(p.copySource, depth + 1) : out), p.hsv)
         : p.color;
       out = {
         r: Math.round(out.r + (target.r - out.r) * intensity),

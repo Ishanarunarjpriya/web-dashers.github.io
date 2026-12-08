@@ -646,6 +646,7 @@ const _flatImageRender = Phaser.GameObjects.Image.prototype.renderWebGL;
 const _flatSpriteRender = Phaser.GameObjects.Sprite.prototype.renderWebGL;
 const _flatCamMatrix = new Phaser.GameObjects.Components.TransformMatrix();
 const _fround = Math.fround;
+const _flatByDepth = (a, b) => (a.depth - b.depth) || ((a._eeSpawnOrder || 0) - (b._eeSpawnOrder || 0));
 function _batchFlatSprite(pipe, child, camera, cm) {
   camera.addToRenderList(child);
   const frame = child.frame;
@@ -886,15 +887,20 @@ function calculateSongOffsetForX(targetX, startSpeedKey = 0, sourceObjects = nul
   for (const obj of objects) {
     if (!obj) continue;
     const speedPixelsPerSecond = getSpeedPixelsPerSecondForPortalId(obj.id);
-    if (speedPixelsPerSecond === null) continue;
-
     const raw = obj._raw || {};
+    const isTimeWarp = Number(obj.id) === 1935 && String(raw[11]) !== "1" && String(raw[62]) !== "1";
+    if (speedPixelsPerSecond === null && !isTimeWarp) continue;
     const rawX = Number(raw[2] ?? raw["2"] ?? obj.x ?? 0);
     if (!Number.isFinite(rawX)) continue;
 
     const worldX = rawX * 2;
     if (worldX < 0 || worldX > targetWorldX) continue;
-    speedEvents.push({ x: worldX, speedPixelsPerSecond });
+    if (isTimeWarp) {
+      const timeWarp = Number(raw[120] ?? 1);
+      if (Number.isFinite(timeWarp)) speedEvents.push({ x: worldX, timeWarp: Math.max(0.1, Math.min(2, timeWarp)) });
+    } else {
+      speedEvents.push({ x: worldX, speedPixelsPerSecond });
+    }
   }
 
   speedEvents.sort((a, b) => a.x - b.x);
@@ -902,17 +908,19 @@ function calculateSongOffsetForX(targetX, startSpeedKey = 0, sourceObjects = nul
   let currentX = 0;
   let currentPixelsPerSecond = getSpeedPixelsPerSecondFromKey(startSpeedKey);
   let offsetSeconds = 0;
+  let timeWarp = 1;
 
   const addSegment = (nextX) => {
     const dx = Math.max(0, nextX - currentX);
-    offsetSeconds += dx / Math.max(0.000001, currentPixelsPerSecond);
+    offsetSeconds += dx / Math.max(0.000001, currentPixelsPerSecond * timeWarp);
     currentX = nextX;
   };
 
   for (const event of speedEvents) {
     const nextX = Math.max(0, Math.min(targetWorldX, event.x));
     addSegment(nextX);
-    currentPixelsPerSecond = event.speedPixelsPerSecond;
+    if (event.timeWarp !== undefined) timeWarp = event.timeWarp;
+    else currentPixelsPerSecond = event.speedPixelsPerSecond;
   }
 
   addSegment(targetWorldX);
@@ -964,6 +972,7 @@ window.LevelObject = class LevelObject {
     this.endXPos = 0;
     this._groundY = 0;
     this._ceilingY = null;
+    this._portalFreeMode = false;
     this._flyGroundActive = false;
     this._groundAnimFrom = 0;
     this._groundAnimTo = 0;
@@ -981,6 +990,8 @@ window.LevelObject = class LevelObject {
     this.freeCamEasing = 10;
     this.freeCamPadding = 0.5;
     this._colorTriggers = [];
+    this._timeWarpTriggers = [];
+    this.resetTimeWarpTriggers();
     this._colorTriggerIdx = 0;
     this._touchColorTriggers = [];
     this._touchColorTriggerActivated = new Set();
@@ -1074,6 +1085,7 @@ window.LevelObject = class LevelObject {
     this._spawnTriggers = [];
     this._spawnTriggerIdx = 0;
     this._activeSpawnDelays = [];
+    this._orderedSpawnQueue = [];
     this._colorChannelSprites = {};
     this._ground2Tint = 0xffffff;
     this._groupSprites = {};
@@ -1345,6 +1357,51 @@ window.LevelObject = class LevelObject {
     return target > 0 && Array.isArray(trigger?.groups) && trigger.groups.includes(target);
   }
 
+  resetTimeWarpTriggers() {
+    this._timeWarp = 1;
+    this._timeWarpTriggerIdx = 0;
+    this._timeWarpTouchActivated = new Set();
+    this._timeWarpTriggers.sort((a, b) => a.x - b.x);
+  }
+
+  _executeTimeWarpTrigger(trig) {
+    if (!this._isTriggerSaveObjectLive(trig.uid) || this._isTriggerToggledOff(trig)) return;
+    const value = Number(trig.raw?.[120] ?? 1);
+    if (Number.isFinite(value)) this._timeWarp = Math.max(0.1, Math.min(2, value));
+  }
+
+  checkTimeWarpTriggers(playerX, playerY = null, secondaryY = null) {
+    while (this._timeWarpTriggerIdx < this._timeWarpTriggers.length) {
+      const trig = this._timeWarpTriggers[this._timeWarpTriggerIdx];
+      if (trig.x > playerX) break;
+      this._timeWarpTriggerIdx++;
+      if (!trig.spawnTriggered && !trig.touchTriggered) this._executeTimeWarpTrigger(trig);
+    }
+    if (playerY === null) return;
+    const half = 30 + (this._scene?._state?.isMini ? 18 : 30);
+    const half2 = 30 + (this._scene?._state2?.isMini ? 18 : 30);
+    for (const trig of this._timeWarpTriggers) {
+      if (!trig.touchTriggered || trig.spawnTriggered || this._timeWarpTouchActivated.has(trig.uid) ||
+          !this._isTriggerSaveObjectLive(trig.uid) || this._isTriggerToggledOff(trig)) continue;
+      if ((Math.abs(trig.x - playerX) <= half && Math.abs(trig.y - playerY) <= half) ||
+          (secondaryY !== null && Math.abs(trig.x - playerX) <= half2 && Math.abs(trig.y - secondaryY) <= half2)) {
+        this._timeWarpTouchActivated.add(trig.uid);
+        this._executeTimeWarpTrigger(trig);
+      }
+    }
+  }
+
+  saveTimeWarpState() {
+    return { value: this._timeWarp, index: this._timeWarpTriggerIdx, touched: [...this._timeWarpTouchActivated] };
+  }
+
+  restoreTimeWarpState(saved, playerX) {
+    if (!saved) { this.checkTimeWarpTriggers(playerX); return; }
+    this._timeWarp = saved.value;
+    this._timeWarpTriggerIdx = saved.index;
+    this._timeWarpTouchActivated = new Set(saved.touched);
+  }
+
   fastForwardTriggers(targetX, colorManager) {
     const triggers = this._colorTriggers.sort((a, b) => a.x - b.x);
 
@@ -1369,6 +1426,7 @@ window.LevelObject = class LevelObject {
       }
     }
 
+    this.checkTimeWarpTriggers(targetX);
     this.checkAnimationTriggers(targetX);
 
     if (Array.isArray(this._pickupTriggers)) {
@@ -1428,12 +1486,6 @@ window.LevelObject = class LevelObject {
     this._channelBlendingInitial = { ...(this._channelBlending || {}) };
     this._spawnLevelObjects(levelObjects);
     this.checkToggleTriggers?.(0);
-    this.checkPickupTriggers?.(0);
-    this.checkCountTriggers?.(0);
-    this.checkCollisionTriggers?.(0);
-    this.checkInstantCountTriggers?.(0);
-    this.checkOnDeathTriggers?.(0);
-    this.checkTouchTriggers?.(0);
     window.levelObjects = levelObjects;
     window.settingslist = settingslist;
   }
@@ -1840,7 +1892,6 @@ window.LevelObject = class LevelObject {
     }
   }
   resizeScreen() {
-    var newTile;
     var newCeilingTile;
     const scene = this._scene;
     const tileWidth = this._tileW;
@@ -1849,7 +1900,7 @@ window.LevelObject = class LevelObject {
     while (this._groundTiles.length < requiredTileCount) {
       const newTileX = this._maxGroundWorldX + tileWidth;
       let newGroundTile = scene.add.image(0, groundY, "groundSquare_" + window._groundId + "_001.png");
-      newGroundTile.setOrigin(0, 0).setTint(((newTile = this._groundTiles[0]) == null ? undefined : newTile.tintTopLeft) || 17578).setDepth(20);
+      newGroundTile.setOrigin(0, 0).setTint(this._groundTiles[0]?.tintTopLeft ?? 17578).setDepth(20);
       newGroundTile._worldX = newTileX;
       this._groundTiles.push(newGroundTile);
       const ground2TexKey = "groundSquare_" + window._groundId + "_2_001.png";
@@ -1860,7 +1911,7 @@ window.LevelObject = class LevelObject {
         this._ground2Tiles.push(newGround2Tile);
       }
       let newCeilingTile = scene.add.image(0, groundY, "groundSquare_" + window._groundId + "_001.png");
-      newCeilingTile.setOrigin(0, 1).setFlipY(true).setTint(((newTile = this._groundTiles[0]) == null ? undefined : newTile.tintTopLeft) || 17578).setDepth(20).setVisible(false);
+      newCeilingTile.setOrigin(0, 1).setFlipY(true).setTint(this._groundTiles[0]?.tintTopLeft ?? 17578).setDepth(20).setVisible(false);
       newCeilingTile._worldX = newTileX;
       this._ceilingTiles.push(newCeilingTile);
       if (scene.textures.exists(ground2TexKey)) {
@@ -1918,6 +1969,10 @@ window.LevelObject = class LevelObject {
       const visualCeilingInset = Number.isFinite(Number(this._flyVisualCeilingInset)) ? Number(this._flyVisualCeilingInset) : 0;
       let targetGroundY = 620 - visualFloorInset;
       let targetCeilingY = 20 + visualCeilingInset;
+      if (this.staticCamera?.y && !this._flyVisualOnly && this._flyFloorY !== null && this._flyCeilingY !== null) {
+        targetGroundY = b(this._flyFloorY) + cameraY;
+        targetCeilingY = b(this._flyCeilingY) + cameraY;
+      }
       let groundScreenY = b(0) + cameraY;
       let ceilingScreenY = 0;
       leftTileIndex = groundScreenY + (targetGroundY - groundScreenY) * groundTarget;
@@ -1941,7 +1996,6 @@ window.LevelObject = class LevelObject {
       groundTile._worldX = column * tileWidth + groundShift;
       ceilingTile._worldX = groundTile._worldX;
       if (groundTile._worldX > maxWorldX) maxWorldX = groundTile._worldX;
-      this._maxGroundWorldX = maxWorldX;
       let tileScreenX = groundTile._worldX - cameraX - viewPad + shakeX;
       groundTile.x = tileScreenX;
       groundTile.y = leftTileIndex + shakeY;
@@ -1962,6 +2016,7 @@ window.LevelObject = class LevelObject {
         ceiling2Tile.setVisible(hasGround2 && ceilingVisibleForTile);
       }
     }
+    if (tileCount > 0) this._maxGroundWorldX = maxWorldX;
     if (this._appliedGroundViewPad !== viewPad) {
       this._appliedGroundViewPad = viewPad;
       const floorLineFrame = this._scene.textures.getFrame("GJ_WebSheet", "floorLine_01_001.png");
@@ -2028,6 +2083,7 @@ window.LevelObject = class LevelObject {
     this.resetGroundState();
   }
   resetGroundState() {
+    this._portalFreeMode = false;
     this._flyGroundActive = false;
     this._groundTargetValue = 0;
     this._groundAnimating = false;
@@ -2056,7 +2112,14 @@ window.LevelObject = class LevelObject {
       ceilingY: floorY + height
     };
   }
+  setPortalFreeMode(enabled) {
+    this._portalFreeMode = !!enabled;
+    if (this._portalFreeMode && (this._flyGroundActive || this._flyCeilingY !== null || this.flyCameraTarget !== null)) {
+      this.setFlyMode(false, 0);
+    }
+  }
   setFlyMode(enabled, centerY, height = f, visualOnly = false, cameraHeight = height) {
+    if (enabled && this._portalFreeMode) return;
     if (enabled) {
       this.freeModeCamera = false;
       let bounds = this._computeFlyBounds(centerY, height, visualOnly);
@@ -2612,6 +2675,10 @@ window.LevelObject = class LevelObject {
     );
     textSprite._eeObjScaleX = textSprite._eeBaseScaleX;
     textSprite._eeObjScaleY = textSprite._eeBaseScaleY;
+    if (!window.isEditor && String(levelObj._raw?.[135] ?? "0") === "1") {
+      textSprite.renderFlags &= ~1;
+      Object.defineProperty(textSprite, "visible", { get: () => false, set: () => {}, configurable: true });
+    }
 
     const depthBase = { "-5": -12, "-3": -9, "-1": -6, 0: 0, 1: 3, 3: 6, 5: 9, 7: 10.5, 9: 12, 11: 13.5 };
     const zLayer = parseInt(levelObj.zLayer ?? objectDef?.default_z_layer ?? 3, 10) || 0;
@@ -2770,6 +2837,7 @@ window.LevelObject = class LevelObject {
     if (levelObj._raw) delete levelObj._raw._eeObjectId;
     const triggerBase = this._makeTriggerBase(levelObj, linkedObjectId);
 
+
     if (levelObj.id === 29 || levelObj.id === 30) {
       this._colorTriggers.push({
         ...triggerBase,
@@ -2811,8 +2879,10 @@ window.LevelObject = class LevelObject {
         offsetY: parseFloat(_raw[29] ?? 0) * 2,
         lockX: String(_raw?.[58] ?? _raw?.["58"] ?? "0") === "1",
         lockY: String(_raw?.[59] ?? _raw?.["59"] ?? "0") === "1",
-        lockCameraX: String(_raw?.[302] ?? _raw?.["302"] ?? "0") === "1",
-        lockCameraY: String(_raw?.[303] ?? _raw?.["303"] ?? "0") === "1"
+        lockCameraX: String(_raw?.[141] ?? "0") === "1",
+        lockCameraY: String(_raw?.[142] ?? "0") === "1",
+        modX: parseFloat(_raw?.[143] ?? 1) || 1,
+        modY: parseFloat(_raw?.[144] ?? 1) || 1
       });
     }
 
@@ -2903,6 +2973,7 @@ window.LevelObject = class LevelObject {
         targetGroup: parseInt(_raw[51] ?? 0, 10),
         delay: Math.max(0, parseFloat(_raw[63] ?? 0) || 0),
         randomDelay: Math.max(0, parseFloat(_raw[556] ?? _raw["556"] ?? 0) || 0),
+        ordered: String(_raw?.[441] ?? _raw?.["441"] ?? "0") === "1",
         remap: this._parseSpawnRemap(_raw[442] ?? _raw["442"])
       });
     }
@@ -4028,6 +4099,7 @@ window.LevelObject = class LevelObject {
       const padH = objectDef.gridH * a * hitScaleY;
       const padObj = new Collider(jumpPadType, worldX, worldY, padW, padH, levelObj.rot || 0);
       padObj.padId = levelObj.id;
+      padObj.flipY = !!levelObj.flipY;
       registerCollider(padObj);
       this.objects.push(padObj);
       hasCollisionEntry = true;
@@ -4113,6 +4185,7 @@ window.LevelObject = class LevelObject {
       const orbH = objectDef.gridH * a * hitScaleY;
       const orbObj = new Collider(jumpRingType, worldX, worldY, orbW, orbH, levelObj.rot || 0);
       orbObj.orbId = levelObj.id;
+      orbObj.flipY = !!levelObj.flipY;
       orbObj.multiActivate = String(levelObj._raw?.[99] ?? levelObj._raw?.["99"] ?? "") === "1";
       orbObj.orbRotation = levelObj.rot || 0;
       orbObj._dashHoldTicks = 0;
@@ -4340,6 +4413,7 @@ window.LevelObject = class LevelObject {
       colTypeCounts[obj.type] = (colTypeCounts[obj.type] || 0) + 1;
     }
 
+    this._timeWarpTriggers.sort((a, b) => a.x - b.x);
     this._colorTriggers.sort((a, b) => a.x - b.x);
     this._enterEffectTriggers.sort((a, b) => a.x - b.x);
     this._moveTriggers.sort((a, b) => a.x - b.x);
@@ -4579,9 +4653,8 @@ window.LevelObject = class LevelObject {
     const fc = this._flatContainers;
     this._flatNeedsSort = false;
     if (!fc) return;
-    const byDepth = (a, b) => (a.depth - b.depth) || ((a._eeSpawnOrder || 0) - (b._eeSpawnOrder || 0));
-    if (fc.normal.list.length > 1) fc.normal.list.sort(byDepth);
-    if (fc.additive.list.length > 1) fc.additive.list.sort(byDepth);
+    if (fc.normal.list.length > 1) fc.normal.list.sort(_flatByDepth);
+    if (fc.additive.list.length > 1) fc.additive.list.sort(_flatByDepth);
   }
   _isFlatSectionShown(sectionIndex) {
     return this._visMinSec >= 0 && sectionIndex >= this._visMinSec && sectionIndex <= this._visMaxSec;
@@ -4889,6 +4962,7 @@ window.LevelObject = class LevelObject {
     this._cullHalfW = halfW;
     const x0 = cx - halfW - 60, x1 = cx + halfW + 60;
     const y0 = cy - halfH - 60, y1 = cy + halfH + 60;
+    this._cullBox = { x0, x1, y0, y1 };
     for (let i = 0; i < list.length; i++) {
       const o = list[i];
       let r = o._eeCullR;
@@ -5196,9 +5270,27 @@ window.LevelObject = class LevelObject {
     if (this._pendingTransformGroups) this._pendingTransformGroups.clear();
   }
 
-  flushGroupTransformBatch() {
+  flushGroupTransformBatch(holdSprites = false) {
     this._deferGroupTransforms = false;
-    const pending = this._pendingTransformGroups;
+    let pending = this._pendingTransformGroups;
+    const held = this._heldSpriteGroups || (this._heldSpriteGroups = new Set());
+    if (holdSprites) {
+      if (!pending || !pending.size) return;
+      for (const gid of pending) held.add(gid);
+      this._holdSpriteTransforms = true;
+      try {
+        this._applyGroupTransforms(pending);
+      } finally {
+        this._holdSpriteTransforms = false;
+      }
+      pending.clear();
+      return;
+    }
+    if (held.size) {
+      if (!pending) pending = this._pendingTransformGroups = new Set();
+      for (const gid of held) pending.add(gid);
+      held.clear();
+    }
     if (!pending || !pending.size) return;
     this._applyGroupTransforms(pending);
     pending.clear();
@@ -5259,8 +5351,9 @@ window.LevelObject = class LevelObject {
     const colliders = this._transformColliderScratch || (this._transformColliderScratch = new Set());
     sprites.clear();
     colliders.clear();
+    const holdSprites = this._holdSpriteTransforms === true;
     for (const gid of groupIds) {
-      const groupSprites = this._dedupeGroupList("_groupSpriteDedupe", this._groupSprites?.[gid]);
+      const groupSprites = holdSprites ? null : this._dedupeGroupList("_groupSpriteDedupe", this._groupSprites?.[gid]);
       if (groupSprites) for (const spr of groupSprites) sprites.add(spr);
       const groupColliders = this._dedupeGroupList("_groupColliderDedupe", this._groupColliders?.[gid]);
       if (groupColliders) for (const col of groupColliders) colliders.add(col);
@@ -5305,7 +5398,9 @@ window.LevelObject = class LevelObject {
       const cached = cache.get(groupId);
       if (cached) return cached;
     }
-    const sprites = this._dedupeGroupList("_groupSpriteDedupe", this._groupSprites?.[groupId]) || [];
+    let sprites = this._dedupeGroupList("_groupSpriteDedupe", this._groupSprites?.[groupId]) || [];
+    const parents = sprites.filter(cs => cs && cs.active && cs._eeParentGroups?.includes(groupId));
+    if (parents.length) sprites = parents;
     let cx = 0, cy = 0, n = 0;
     for (const cs of sprites) {
       if (!cs || !cs.active) continue;
@@ -5533,9 +5628,10 @@ window.LevelObject = class LevelObject {
       const anim = this._activeMoveTweens[i];
       const { trig } = anim;
       const dur = trig.duration > 0 ? trig.duration : 0;
+      const endless = trig.duration < 0 && (trig.lockX || trig.lockY || trig.lockCameraX || trig.lockCameraY);
 
       anim.elapsed += dt;
-      const progress = dur > 0 ? Math.min(anim.elapsed / dur, 1) : 1;
+      const progress = endless ? 0 : (dur > 0 ? Math.min(anim.elapsed / dur, 1) : 1);
       const prevProgress = anim.prevProgress;
 
       const curSample = Easing.sample(trig.easingType, trig.easingRate, progress);
@@ -5546,11 +5642,11 @@ window.LevelObject = class LevelObject {
 
       const followPos = (trig.lockX || trig.lockY || trig.lockCameraX || trig.lockCameraY) ? this._getMoveTriggerPlayerPosition() : null;
       const deltaX = trig.lockX
-        ? (followPos.playerX - anim.prevPlayerX)
-        : (trig.lockCameraX ? (followPos.cameraX - anim.prevCameraX) : (trig.offsetX * amount));
+        ? (followPos.playerX - anim.prevPlayerX) * (trig.modX ?? 1)
+        : (trig.lockCameraX ? (followPos.cameraX - anim.prevCameraX) * (trig.modX ?? 1) : (trig.offsetX * amount));
       const deltaY = trig.lockY
-        ? -(followPos.playerY - anim.prevPlayerY)
-        : (trig.lockCameraY ? -(followPos.cameraY - anim.prevCameraY) : -(trig.offsetY * amount));
+        ? -(followPos.playerY - anim.prevPlayerY) * (trig.modY ?? 1)
+        : (trig.lockCameraY ? -(followPos.cameraY - anim.prevCameraY) * (trig.modY ?? 1) : -(trig.offsetY * amount));
       if (followPos) {
         anim.prevPlayerX = followPos.playerX;
         anim.prevPlayerY = followPos.playerY;
@@ -5703,7 +5799,8 @@ window.LevelObject = class LevelObject {
       targetGroup,
       delay: randomizedDelay,
       elapsed: 0,
-      remap
+      remap,
+      ordered: !!trig.ordered
     });
   }
 
@@ -5766,7 +5863,48 @@ window.LevelObject = class LevelObject {
     return cache.byGroup.get(groupId) || _emptySpawnIndex;
   }
 
-  _activateSpawnedGroup(groupId, colorManager, remap = null) {
+  _spawnTriggerLists() {
+    return [this._colorTriggers, this._enterEffectTriggers, this._moveTriggers, this._alphaTriggers, this._rotateTriggers, this._stopTriggers, this._followPlayerYTriggers, this._followTriggers, this._toggleTriggers, this._animationTriggers, this._shakeTriggers, this._playerVisTriggers, this._pulseTriggers, this._spawnTriggers, this._onDeathTriggers, this._touchTriggers, this._pickupTriggers, this._countTriggers, this._instantCountTriggers, this._collisionTriggers];
+  }
+
+  _fireSpawnedTrigger(list, trig, colorManager, remap) {
+    if (list === this._colorTriggers) {
+      if (colorManager && typeof colorManager.triggerColor === "function") {
+        colorManager.triggerColor(trig.index, trig.color, trig.duration, trig.copy, trig.opacity);
+      }
+      this.setChannelBlending(trig.index, !!trig.blending);
+    } else if (list === this._enterEffectTriggers) {
+      this._activeEnterEffect = trig.effect;
+      this._activeExitEffect = trig.effect;
+    } else if (list === this._moveTriggers) this._startMoveTriggerTween(trig);
+    else if (list === this._alphaTriggers) this._startAlphaTriggerTween(trig);
+    else if (list === this._rotateTriggers) this._startRotateTriggerTween(trig);
+    else if (list === this._stopTriggers) this._executeStopTrigger(trig);
+    else if (list === this._followPlayerYTriggers) this._startFollowPlayerYTween(trig);
+    else if (list === this._followTriggers) this._startFollowTriggerTween(trig);
+    else if (list === this._toggleTriggers) this._executeToggleTrigger(trig);
+    else if (list === this._animationTriggers) this._executeAnimationTrigger(trig);
+    else if (list === this._shakeTriggers) this._executeShakeTrigger(trig);
+    else if (list === this._playerVisTriggers) this.playerHidden = trig.hide;
+    else if (list === this._pulseTriggers) this._startPulseTrigger(trig);
+    else if (list === this._spawnTriggers) {
+      if (!remap) {
+        this._queueSpawnTrigger(trig);
+      } else {
+        const merged = new Map(remap);
+        if (trig.remap) for (const [from, to] of trig.remap) merged.set(from, to);
+        this._queueSpawnTrigger({ ...trig, remap: merged });
+      }
+    } else if (list === this._onDeathTriggers) this._armOnDeathTrigger(trig);
+    else if (list === this._touchTriggers) this._armTouchTrigger(trig);
+    else if (list === this._pickupTriggers) this._executePickupTrigger(trig, colorManager);
+    else if (list === this._countTriggers) this._armCountTrigger(trig, colorManager);
+    else if (list === this._instantCountTriggers) this._executeInstantCountTrigger(trig, colorManager);
+    else if (list === this._collisionTriggers) this._armCollisionTrigger(trig);
+    else if (list === this._genericTriggers) this._fireGenericTrigger(trig, colorManager);
+  }
+
+  _activateSpawnedGroup(groupId, colorManager, remap = null, ordered = false, overdue = 0) {
     const targetGroup = parseInt(groupId ?? 0, 10);
     if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
 
@@ -5784,42 +5922,32 @@ window.LevelObject = class LevelObject {
       })
       .map(trig => this._remapTrigger(trig, remap));
 
-    for (const trig of spawnMatches(this._colorTriggers)) {
-      if (colorManager && typeof colorManager.triggerColor === "function") {
-        colorManager.triggerColor(trig.index, trig.color, trig.duration, trig.copy, trig.opacity);
+    if (ordered) {
+      const entries = [];
+      for (const list of this._spawnTriggerLists()) {
+        for (const trig of spawnMatches(list)) entries.push({ list, trig });
       }
-      this.setChannelBlending(trig.index, !!trig.blending);
-    }
-    for (const trig of spawnMatches(this._enterEffectTriggers)) {
-      this._activeEnterEffect = trig.effect;
-      this._activeExitEffect = trig.effect;
-    }
-    for (const trig of spawnMatches(this._moveTriggers)) this._startMoveTriggerTween(trig);
-    for (const trig of spawnMatches(this._alphaTriggers)) this._startAlphaTriggerTween(trig);
-    for (const trig of spawnMatches(this._rotateTriggers)) this._startRotateTriggerTween(trig);
-    for (const trig of spawnMatches(this._stopTriggers)) this._executeStopTrigger(trig);
-    for (const trig of spawnMatches(this._followPlayerYTriggers)) this._startFollowPlayerYTween(trig);
-    for (const trig of spawnMatches(this._followTriggers)) this._startFollowTriggerTween(trig);
-    for (const trig of spawnMatches(this._toggleTriggers)) this._executeToggleTrigger(trig);
-    for (const trig of spawnMatches(this._animationTriggers)) this._executeAnimationTrigger(trig);
-    for (const trig of spawnMatches(this._shakeTriggers)) this._executeShakeTrigger(trig);
-    for (const trig of spawnMatches(this._playerVisTriggers)) this.playerHidden = trig.hide;
-    for (const trig of spawnMatches(this._pulseTriggers)) this._startPulseTrigger(trig);
-    for (const trig of spawnMatches(this._spawnTriggers)) {
-      if (!remap) {
-        this._queueSpawnTrigger(trig);
-        continue;
+      for (const trig of byList.get(this._genericTriggers) || []) {
+        if (!trig.multiTrigger) {
+          if (this._genericFired.has(trig.uid)) continue;
+          this._genericFired.add(trig.uid);
+        }
+        entries.push({ list: this._genericTriggers, trig: remap ? this._remapTrigger(trig, remap) : trig });
       }
-      const merged = new Map(remap);
-      if (trig.remap) for (const [from, to] of trig.remap) merged.set(from, to);
-      this._queueSpawnTrigger({ ...trig, remap: merged });
+      entries.sort((a, b) => a.trig.x - b.trig.x);
+      const originX = entries.length ? entries[0].trig.x : 0;
+      for (let i = 0; i < entries.length; i++) {
+        const { list, trig } = entries[i];
+        const delay = (trig.x - originX) / 2 / 311.5801086425781 - (Number(overdue) || 0);
+        if (i === 0 || delay <= 0) this._fireSpawnedTrigger(list, trig, colorManager, remap);
+        else this._orderedSpawnQueue.push({ list, trig, remap, delay, elapsed: 0 });
+      }
+      return;
     }
-    for (const trig of spawnMatches(this._onDeathTriggers)) this._armOnDeathTrigger(trig);
-    for (const trig of spawnMatches(this._touchTriggers)) this._armTouchTrigger(trig);
-    for (const trig of spawnMatches(this._pickupTriggers)) this._executePickupTrigger(trig, colorManager);
-    for (const trig of spawnMatches(this._countTriggers)) this._armCountTrigger(trig, colorManager);
-    for (const trig of spawnMatches(this._instantCountTriggers)) this._executeInstantCountTrigger(trig, colorManager);
-    for (const trig of spawnMatches(this._collisionTriggers)) this._armCollisionTrigger(trig);
+
+    for (const list of this._spawnTriggerLists()) {
+      for (const trig of spawnMatches(list)) this._fireSpawnedTrigger(list, trig, colorManager, remap);
+    }
     this._activateSpawnedGenericTriggers(targetGroup, colorManager, remap);
   }
 
@@ -5843,26 +5971,25 @@ window.LevelObject = class LevelObject {
   }
 
   stepSpawnTriggers(dt, colorManager) {
-    let i = 0;
+    if (this._orderedSpawnQueue.length) {
+      const due = [];
+      this._orderedSpawnQueue = this._orderedSpawnQueue.filter(entry => {
+        entry.elapsed += dt;
+        if (entry.elapsed < entry.delay) return true;
+        due.push(entry);
+        return false;
+      });
+      for (const entry of due) {
+        if (this._isTriggerSaveObjectLive(entry.trig.uid)) this._fireSpawnedTrigger(entry.list, entry.trig, colorManager, entry.remap);
+      }
+    }
+    for (const item of this._activeSpawnDelays) item.elapsed += dt;
     let guard = 0;
-    while (i < this._activeSpawnDelays.length && guard++ < 256) {
-      const item = this._activeSpawnDelays[i];
-      item.elapsed += dt;
-      if (item.elapsed >= item.delay) {
-        this._activeSpawnDelays.splice(i, 1);
-        this._activateSpawnedGroup(item.targetGroup, colorManager, item.remap);
-      } else {
-        i++;
-      }
-      if (i >= this._activeSpawnDelays.length) {
-        for (let k = 0; k < this._activeSpawnDelays.length; k++) {
-          const pending = this._activeSpawnDelays[k];
-          if (pending && pending.delay <= pending.elapsed) {
-            i = 0;
-            break;
-          }
-        }
-      }
+    while (guard++ < 256) {
+      const idx = this._activeSpawnDelays.findIndex(item => item.elapsed >= item.delay);
+      if (idx < 0) break;
+      const item = this._activeSpawnDelays.splice(idx, 1)[0];
+      this._activateSpawnedGroup(item.targetGroup, colorManager, item.remap, item.ordered, item.elapsed - item.delay);
     }
   }
 
@@ -5870,6 +5997,7 @@ window.LevelObject = class LevelObject {
     this._spawnFiredUids = new Set();
     this._spawnTriggerIdx = 0;
     this._activeSpawnDelays = [];
+    this._orderedSpawnQueue = [];
     this._touchSpawnTriggerActivated = new Set();
   }
 
@@ -6521,7 +6649,8 @@ window.LevelObject = class LevelObject {
     const iv = Math.max(0, Number(trig.interval) || 0);
     this._shakeState = {
       strength: str,
-      endTime: (this._scene?.time?.now ?? 0) + dur * 1000,
+      endTime: (this._scene?._physicsTick || 0) * u * 1000 + dur * 1000,
+      tickBased: true,
       interval: iv,
       lastStepTime: -Infinity
     };
@@ -6530,6 +6659,7 @@ window.LevelObject = class LevelObject {
   applyShakeToOffsets(nowMs) {
     const s = this._shakeState;
     if (!s) return;
+    if (s.tickBased) nowMs = (this._scene?._physicsTick || 0) * u * 1000;
     if (nowMs > s.endTime) {
       this._shakeState = null;
       this.shakeOffsetX = 0;
@@ -6707,6 +6837,10 @@ window.LevelObject = class LevelObject {
   }
 
   stepTouchTriggers(p1Holding, p1Pressed, p2Holding, p2Pressed, colorManager) {
+    const isHolding = Boolean(p1Holding || p2Holding);
+    const isPressed = Boolean((p1Pressed && !this._touchTriggerPressed1) || (p2Pressed && !this._touchTriggerPressed2));
+    this._touchTriggerPressed1 = Boolean(p1Pressed || (p1Holding && this._touchTriggerPressed1));
+    this._touchTriggerPressed2 = Boolean(p2Pressed || (p2Holding && this._touchTriggerPressed2));
     for (const trig of this._activeTouchTriggers) {
       if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const useP1 = trig.playerFilter !== 2;
@@ -6736,6 +6870,8 @@ window.LevelObject = class LevelObject {
 
   resetTouchTriggers() {
     this._touchTriggerIdx = 0;
+    this._touchTriggerPressed1 = false;
+    this._touchTriggerPressed2 = false;
     for (const trig of this._activeTouchTriggers) {
       if (trig) trig._holding = false;
     }
@@ -7225,6 +7361,18 @@ window.LevelObject = class LevelObject {
     if (spr.alpha !== alpha) spr.alpha = alpha;
   }
 
+  _channelTintHex(spr, colorManager) {
+    const chans = spr._eeTintChannels;
+    if (!chans?.length || spr._cantColor || spr._eePulsed || spr._isSaw) return null;
+    if (spr._eeAudioScale && !spr._eeAudioTintable) return null;
+    if (spr._isBlack && !spr._canColor) return null;
+    const chId = chans[chans.length - 1];
+    if (spr._blackDefault && typeof colorManager.hasColor === "function" && !colorManager.hasColor(chId)) return null;
+    let hex = colorManager.getHex(parseInt(chId, 10));
+    if (spr._eeLighter) hex = this._lighterHex(hex);
+    if (spr._eeHsv) hex = this._applyObjectHsv(spr, hex);
+    return hex;
+  }
   _applyChannelTint(spr, chId, hex, colorManager) {
     if (spr._cantColor) return;
     if (spr._eePulsed) return;
@@ -7536,6 +7684,7 @@ window.LevelObject = class LevelObject {
     const _0x49c6d8 = _0x2f36ed + screenWidth / 2;
     const _0x2d8f53 = Math.max(0, Math.floor((_0x29a51b - _0xa24372) / _0x221c93));
     const _0x2b19db = Math.min(this._sections.length - 1, Math.floor((_0x548004 + _0xa24372) / _0x221c93));
+    const cullBox = this._cullBox;
     for (let _0x1bd44f = _0x2d8f53; _0x1bd44f <= _0x2b19db; _0x1bd44f++) {
       const _0x2cff29 = this._sections[_0x1bd44f];
       if (!_0x2cff29) {
@@ -7545,6 +7694,13 @@ window.LevelObject = class LevelObject {
       const _0x8f9d56 = _0x20a3bb >= _0x29a51b + _0xa24372 && _0x20a3bb + _0x221c93 <= _0x548004 - _0xa24372;
       for (let _0x54aba7 = 0; _0x54aba7 < _0x2cff29.length; _0x54aba7++) {
         const effectSprite = _0x2cff29[_0x54aba7];
+        if (effectSprite._eeOffscreen === true) {
+          if (!cullBox) continue;
+          const cr = (effectSprite._eeCullR || 0) * 1.75 + _0x5e9f2a;
+          const bx = effectSprite._eeWorldX + (effectSprite._eeVisOffX || 0);
+          const by = effectSprite._eeBaseY + (effectSprite._eeVisOffY || 0);
+          if (bx + cr < cullBox.x0 || bx - cr > cullBox.x1 || by + cr < cullBox.y0 || by - cr > cullBox.y1) continue;
+        }
         if (_0x8f9d56) {
           if (effectSprite._eeActive) {
             effectSprite._eeActive = false;
@@ -7645,7 +7801,6 @@ window.LevelObject = class LevelObject {
   }
   setGroundColor(_0x3958eb) {
     if (window.isEditor) return; // not dealing with ts rn
-    if (this._ground2Tint === _0x3958eb) return;
     if (this._groundTint === _0x3958eb) return;
     this._groundTint = _0x3958eb;
     for (let _0x46c21a of this._groundTiles) {
@@ -7655,8 +7810,15 @@ window.LevelObject = class LevelObject {
       _0x251562.setTint(_0x3958eb);
     }
   }
+  setLineColor(hex) {
+    if (window.isEditor || this._lineTint === hex) return;
+    this._lineTint = hex;
+    this._groundLine?.setTint(hex);
+    this._ceilingLine?.setTint(hex);
+  }
   setGround2Color(_0x3958eb) {
     if (window.isEditor) return; // not dealing with ts rn
+    if (this._ground2Tint === _0x3958eb) return;
     this._ground2Tint = _0x3958eb;
     for (let _0x46c21a of this._ground2Tiles || []) {
       _0x46c21a.setTint(_0x3958eb);

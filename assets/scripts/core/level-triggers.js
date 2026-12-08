@@ -12,6 +12,7 @@
     2067: "scale",
     1935: "timeWarp",
     3600: "end",
+    3613: "ui",
     3618: "reset",
     1916: "cameraOffset",
     2901: "gameplayOffset",
@@ -329,12 +330,105 @@
     } else if (kind === "mgSpeed") {
       trig.modX = rawArtSpeed(raw, ART_SPEED_X_KEY, 0.3);
       trig.modY = rawArtSpeed(raw, ART_SPEED_Y_KEY, 0.5);
+    } else if (kind === "ui") {
+      trig.passive = true;
+      trig.xRef = rawInt(raw, 385);
+      trig.yRef = rawInt(raw, 386);
+      trig.xRelative = rawBool(raw, 387);
+      trig.yRelative = rawBool(raw, 388);
+      this._hasUITriggers = true;
     } else if (kind === "linkVisible") {
       trig.passive = true;
       trig.targetGroup = rawInt(raw, 51);
       if (trig.targetGroup > 0) this._linkVisibleGroups.add(trig.targetGroup);
     }
     this._genericTriggers.push(trig);
+  };
+
+  proto._buildUIAnchors = function () {
+    const anchors = [];
+    const W = screenWidth, H = screenHeight;
+    const fx = W / 2 / 480, fy = H / 2 / 320;
+    const base = (spr) => ({
+      x: spr._eeInitialWorldX !== undefined ? spr._eeInitialWorldX : (spr._origWorldX ?? spr.x),
+      y: spr._eeInitialBaseY !== undefined ? spr._eeInitialBaseY : (spr._origBaseY ?? spr.y)
+    });
+    const seen = new Set();
+    for (const trig of this._genericTriggers) {
+      if (trig.kind !== "ui" || !(trig.targetGroup > 0)) continue;
+      const guide = this._cameraGuides?.get(trig.centerGroup);
+      let rx = 0, ry = 0;
+      if (guide) {
+        rx = guide.x;
+        ry = T - guide.y;
+      } else {
+        const refs = [...new Set(this._groupSprites?.[trig.centerGroup] || [])].filter(s => s && s.active);
+        if (!refs.length) continue;
+        for (const s of refs) {
+          const b = base(s);
+          rx += b.x;
+          ry += b.y;
+        }
+        rx /= refs.length;
+        ry /= refs.length;
+      }
+      const relX = v => trig.xRelative ? v * fx : v;
+      const relY = v => trig.yRelative ? v * fy : v;
+      for (const spr of this._groupSprites?.[trig.targetGroup] || []) {
+        if (!spr || !spr.active || seen.has(spr)) continue;
+        seen.add(spr);
+        const b = base(spr);
+        const dx = b.x - rx, dy = ry - b.y;
+        const xRef = trig.xRef > 1 ? trig.xRef : (dx < 0 ? 3 : 4);
+        const yRef = trig.yRef !== 0 && trig.yRef !== 5 ? trig.yRef : (dy < 0 ? 7 : 8);
+        const sx = xRef === 4 ? W + relX(dx - 480) : xRef === 3 ? relX(dx + 480) : W / 2 + relX(dx);
+        const sy = yRef === 8 ? H + relY(dy - 320) : yRef === 7 ? relY(dy + 320) : H / 2 + relY(dy);
+        anchors.push({ spr, sx, sy: H - sy, bx: b.x, by: b.y });
+      }
+    }
+    anchors.width = W;
+    return anchors;
+  };
+
+  proto.pinUIObjects = function (camera) {
+    if (!this._hasUITriggers) return;
+    if (!this._uiAnchors || this._uiAnchors.width !== screenWidth) this._uiAnchors = this._buildUIAnchors();
+    const saved = this._uiSaved = [];
+    const z = camera.zoom || 1, rot = camera.rotation || 0;
+    const cx = camera.width / 2, cy = camera.height / 2;
+    const cos = Math.cos(-rot), sin = Math.sin(-rot);
+    const flat = this._flatDepth && !window.isEditor ? this._flatContainers?.normal : null;
+    for (const a of this._uiAnchors) {
+      const spr = a.spr;
+      if (!spr.active || !spr.scene) continue;
+      const parent = spr.parentContainer;
+      if (parent !== this.topContainer && (flat ? parent !== flat : !parent?.visible)) continue;
+      let ox = 0, oy = 0;
+      for (let p = spr.parentContainer; p; p = p.parentContainer) {
+        ox += p.x;
+        oy += p.y;
+      }
+      const vx = (a.sx + spr.x - a.bx - cx) / z, vy = (a.sy + spr.y - a.by - cy) / z;
+      saved.push(spr, spr.x, spr.y, spr.scaleX, spr.scaleY, spr.rotation);
+      spr.x = cx + vx * cos - vy * sin - ox;
+      spr.y = cy + vx * sin + vy * cos - oy;
+      if (z !== 1) spr.setScale(spr.scaleX / z, spr.scaleY / z);
+      if (rot) spr.rotation -= rot;
+      spr._eeOffscreen = false;
+    }
+  };
+
+  proto.restoreUIObjects = function () {
+    const s = this._uiSaved;
+    if (!s) return;
+    for (let i = 0; i < s.length; i += 6) {
+      const spr = s[i];
+      spr.x = s[i + 1];
+      spr.y = s[i + 2];
+      spr.setScale(s[i + 3], s[i + 4]);
+      spr.rotation = s[i + 5];
+    }
+    this._uiSaved = null;
   };
 
   proto._initGenericTriggers = function () {
@@ -347,6 +441,8 @@
     this._persistentItems = new Set();
     this._persistentTimers = new Set();
     this._linkVisibleGroups = new Set();
+    this._hasUITriggers = false;
+    this._uiAnchors = null;
     this.resetGenericTriggers(true);
   };
 
@@ -357,6 +453,7 @@
     this.resetTriggerChannels?.();
     this.resetGradients?.();
     this.staticCamera = null;
+    this._uiAnchors = null;
     this.cameraEdges = null;
     this._eventLinks = [];
     this._eventStamps = new Map();
