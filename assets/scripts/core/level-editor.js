@@ -6355,8 +6355,8 @@ class LevelEditor {
         if (rawKey === "62") trigger.spawnTriggered = !!enabled;
         if (rawKey === "58") trigger.lockX = !!enabled;
         if (rawKey === "59") trigger.lockY = !!enabled;
-        if (rawKey === "302") trigger.lockCameraX = !!enabled;
-        if (rawKey === "303") trigger.lockCameraY = !!enabled;
+        if (rawKey === "141") trigger.lockCameraX = !!enabled;
+        if (rawKey === "142") trigger.lockCameraY = !!enabled;
       }
     };
     updateList(this._level?._colorTriggers);
@@ -6789,12 +6789,12 @@ class LevelEditor {
     makeToggle(-410, 260, "Spawn\nTrigger", 62);
 
     inner.add(this.add.bitmapText(-250, -130, "goldFont", "Lock X:", 26).setOrigin(0.5));
-    makeToggle(-380, -80, "Player", 58, 302);
-    makeToggle(-180, -80, "Camera", 302, 58);
+    makeToggle(-380, -80, "Player", 58, 141);
+    makeToggle(-180, -80, "Camera", 141, 58);
 
     inner.add(this.add.bitmapText(200, -130, "goldFont", "Lock Y:", 26).setOrigin(0.5));
-    makeToggle(80, -80, "Player", 59, 303);
-    makeToggle(260, -80, "Camera", 303, 59);
+    makeToggle(80, -80, "Player", 59, 142);
+    makeToggle(260, -80, "Camera", 142, 59);
 
     this._editorGroupInputPointerDownHandler = (pointer) => {
       if (!this._editorObjectOptionsPopup) return;

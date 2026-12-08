@@ -980,9 +980,9 @@ void main()
         this._tweenShaderValue("hue", trig.value, trig);
         break;
       case 2923:
-        this._tweenShaderValue("colorR", trig.v175, trig);
-        this._tweenShaderValue("colorG", trig.v176, trig);
-        this._tweenShaderValue("colorB", trig.v191, trig);
+        this._tweenShaderValue("colorR", trig.v176, trig);
+        this._tweenShaderValue("colorG", trig.v191, trig);
+        this._tweenShaderValue("colorB", trig.v175, trig);
         this._tweenShaderValue("colorAddR", trig.v179, trig);
         this._tweenShaderValue("colorAddG", trig.v180, trig);
         this._tweenShaderValue("colorAddB", trig.v189, trig);

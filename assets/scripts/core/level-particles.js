@@ -22,10 +22,14 @@
     return cfg;
   };
 
-  const randomColor = (r, rv, g, gv, b, bv, a, av, sync) => {
+  const randomColor = (r, rv, g, gv, b, bv, a, av, sync, out) => {
     const shared = Math.random() * 2 - 1;
     const pick = (base, variance) => clamp01(base + variance * (sync ? shared : Math.random() * 2 - 1));
-    return [pick(r, rv), pick(g, gv), pick(b, bv), clamp01(rand(a, av))];
+    out[0] = pick(r, rv);
+    out[1] = pick(g, gv);
+    out[2] = pick(b, bv);
+    out[3] = clamp01(rand(a, av));
+    return out;
   };
 
   class GDParticle extends Phaser.GameObjects.Particles.Particle {
@@ -93,39 +97,46 @@
 
     nodeTransform() {
       const sprite = this.sprite;
-      return {
-        rotation: sprite.rotation || 0,
-        scaleX: Math.abs(sprite.scaleX || 1),
-        scaleY: Math.abs(sprite.scaleY || 1)
-      };
+      const node = this._node || (this._node = { rotation: 0, scaleX: 1, scaleY: 1 });
+      node.rotation = sprite.rotation || 0;
+      node.scaleX = Math.abs(sprite.scaleX || 1);
+      node.scaleY = Math.abs(sprite.scaleY || 1);
+      return node;
     }
 
     toWorld(x, y, node, useScale) {
-      let lx = (this.flipX ? -x : x) * (useScale ? node.scaleX : 1);
-      let ly = (this.flipY ? -y : y) * (useScale ? node.scaleY : 1);
+      const lx = (this.flipX ? -x : x) * (useScale ? node.scaleX : 1);
+      const ly = (this.flipY ? -y : y) * (useScale ? node.scaleY : 1);
       const cos = Math.cos(node.rotation);
       const sin = Math.sin(node.rotation);
       const wx = lx * cos + ly * sin;
       const wy = -lx * sin + ly * cos;
-      return [wx * 2, -wy * 2];
+      this._twX = wx * 2;
+      this._twY = -wy * 2;
     }
 
     objectColor() {
       const tint = this.sprite.tintTopLeft ?? 0xffffff;
-      return [((tint >> 16) & 255) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255];
+      const out = this._objColor || (this._objColor = [0, 0, 0]);
+      out[0] = ((tint >> 16) & 255) / 255;
+      out[1] = ((tint >> 8) & 255) / 255;
+      out[2] = (tint & 255) / 255;
+      return out;
     }
 
     initParticle(p) {
       const cfg = this.cfg;
       const node = this.nodeTransform();
       const avgScale = (node.scaleX + node.scaleY) / 2;
-      const [ox, oy] = this.toWorld(rand(0, cfg.posVarX), rand(0, cfg.posVarY), node, true);
+      this.toWorld(rand(0, cfg.posVarX), rand(0, cfg.posVarY), node, true);
+      const ox = this._twX, oy = this._twY;
       p._ox = p.x;
       p._oy = p.y;
       p.x += ox;
       p.y += oy;
       const angle = rand(cfg.angle, cfg.angleVar) * DEG;
-      const [dx, dy] = this.toWorld(Math.cos(angle), Math.sin(angle), node, false);
+      this.toWorld(Math.cos(angle), Math.sin(angle), node, false);
+      const dx = this._twX, dy = this._twY;
       const dirLen = Math.hypot(dx, dy) || 1;
       p._dirX = dx / dirLen;
       p._dirY = dy / dirLen;
@@ -150,15 +161,24 @@
       p._spin0 = rand(cfg.startSpin, cfg.startSpinVar);
       p._spin1 = cfg.spinEqual ? p._spin0 : rand(cfg.endSpin, cfg.endSpinVar);
       p._dirRotation = Math.atan2(p._dirY, p._dirX);
-      let start = randomColor(cfg.startR, cfg.startRVar, cfg.startG, cfg.startGVar, cfg.startB, cfg.startBVar, cfg.startA, cfg.startAVar, cfg.startRGBSync);
-      let end = randomColor(cfg.endR, cfg.endRVar, cfg.endG, cfg.endGVar, cfg.endB, cfg.endBVar, cfg.endA, cfg.endAVar, cfg.endRGBSync);
+      const start = randomColor(cfg.startR, cfg.startRVar, cfg.startG, cfg.startGVar, cfg.startB, cfg.startBVar, cfg.startA, cfg.startAVar, cfg.startRGBSync, this._colorScratch0 || (this._colorScratch0 = [0, 0, 0, 0]));
+      let r0 = start[0], g0 = start[1], b0 = start[2], a0 = start[3];
+      const end = randomColor(cfg.endR, cfg.endRVar, cfg.endG, cfg.endGVar, cfg.endB, cfg.endBVar, cfg.endA, cfg.endAVar, cfg.endRGBSync, this._colorScratch1 || (this._colorScratch1 = [0, 0, 0, 0]));
+      let r1 = end[0], g1 = end[1], b1 = end[2], a1 = end[3];
       if (this.useObjColor || this.uniformObjColor) {
         const color = this.objectColor();
-        start = [...color, start[3]];
-        end = [...color, end[3]];
+        r1 = r0 = color[0];
+        g1 = g0 = color[1];
+        b1 = b0 = color[2];
       }
-      p._color0 = start;
-      p._color1 = end;
+      p._r0 = r0;
+      p._g0 = g0;
+      p._b0 = b0;
+      p._a0 = a0;
+      p._dr = r1 - r0;
+      p._dg = g1 - g0;
+      p._db = b1 - b0;
+      p._da = a1 - a0;
       p._fadeIn = Math.max(0, rand(cfg.fadeIn, cfg.fadeInVar));
       p._fadeOut = Math.max(0, rand(cfg.fadeOut, cfg.fadeOutVar));
       this.stepParticle(p, 0);
@@ -195,15 +215,13 @@
         rotationDeg = dirRotation / DEG + (cfg.dynRot ? 0 : rotationDeg - p._spin0);
       }
       p.rotation = rotationDeg * DEG;
-      const c0 = p._color0;
-      const c1 = p._color1;
-      const r = Math.round(255 * (c0[0] + (c1[0] - c0[0]) * t));
-      const g = Math.round(255 * (c0[1] + (c1[1] - c0[1]) * t));
-      const b = Math.round(255 * (c0[2] + (c1[2] - c0[2]) * t));
+      const r = Math.round(255 * (p._r0 + p._dr * t));
+      const g = Math.round(255 * (p._g0 + p._dg * t));
+      const b = Math.round(255 * (p._b0 + p._db * t));
       p.tint = (r << 16) | (g << 8) | b;
       const lifeSeconds = (p.life || 1) / 1000;
       const age = t * lifeSeconds;
-      let alpha = c0[3] + (c1[3] - c0[3]) * t;
+      let alpha = p._a0 + p._da * t;
       if (p._fadeIn > 0) alpha *= clamp01(age / p._fadeIn);
       if (p._fadeOut > 0) alpha *= clamp01((lifeSeconds - age) / p._fadeOut);
       p.alpha = clamp01(alpha * this.opacity);
@@ -219,9 +237,19 @@
       if (!this.emitter) {
         if (!active) return;
         if (!this.create()) return;
+      } else if (!active && !this.emitter.emitting && !this.restartPending && !(this.emitter.alive && this.emitter.alive.length)) {
+        return;
       }
       const node = this.nodeTransform();
-      const [gx, gy] = this.grouped ? this.toWorld(this.cfg.gravityX, this.cfg.gravityY, node, true) : [this.cfg.gravityX * 2, -this.cfg.gravityY * 2];
+      let gx, gy;
+      if (this.grouped) {
+        this.toWorld(this.cfg.gravityX, this.cfg.gravityY, node, true);
+        gx = this._twX;
+        gy = this._twY;
+      } else {
+        gx = this.cfg.gravityX * 2;
+        gy = -this.cfg.gravityY * 2;
+      }
       this.gravityX = gx;
       this.gravityY = gy;
       this.opacity = clamp01(sprite.alpha ?? 1);

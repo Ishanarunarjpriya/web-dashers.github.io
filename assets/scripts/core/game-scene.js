@@ -523,6 +523,10 @@ class GameScene extends UIScene {
     this.game.events.on("prerender", this._snapLevelContainers, this);
     this.game.events.off("prerender", this._applyWorldCamera, this);
     this.game.events.on("prerender", this._applyWorldCamera, this);
+    this.game.events.off("prerender", this._pinUIObjects, this);
+    this.game.events.on("prerender", this._pinUIObjects, this);
+    this.game.events.off("postrender", this._unpinUIObjects, this);
+    this.game.events.on("postrender", this._unpinUIObjects, this);
     this._bgSpeedX = 0.1;
     this._bgSpeedY = 0.1;
     this._menuCameraX = -centerX;
@@ -650,6 +654,7 @@ class GameScene extends UIScene {
     this._bg.setTint(this._colorManager.getHex(fs));
     this._level.setGroundColor(this._colorManager.getHex(gs));
     this._level.setGround2Color?.(this._colorManager.getHex(1009));
+    this._level.setLineColor?.(this._colorManager.getHex(1002));
     this._level.additiveContainer.setVisible(false);
     this._level.container.setVisible(false);
     this._level.topContainer.setVisible(false);
@@ -1470,18 +1475,24 @@ class GameScene extends UIScene {
  this._level.resetCollisionTriggers?.();
  this._level.resetInstantCountTriggers?.();
     this._level.resetTimeWarpTriggers();
- this._level.checkPickupTriggers?.(0, this._colorManager);
- this._level.checkCountTriggers?.(0, this._colorManager);
- this._level.checkCollisionTriggers?.(0);
- this._level.checkInstantCountTriggers?.(0, this._colorManager);
- this._level.checkOnDeathTriggers?.(0);
- this._level.checkTouchTriggers?.(0);
  this._level.resetVisibility();
  if (this._orbGfx) { this._orbGfx.clear(); }
  this._colorManager.reset();
 
     this._applyLevelStartOptions();
+    this._applySpawnGroup();
     this._level.checkToggleTriggers?.(0);
+  }
+  _applySpawnGroup() {
+    const group = parseInt(window.settingsMap?.["kA36"] || "0", 10);
+    if (!(group > 0) || !this._level?._groupSprites?.[group]?.length) return;
+    this._level._groupCenterCache = null;
+    const center = this._level._getGroupCenter(group);
+    this._playerWorldX = center.cx;
+    this._state.y = T - center.cy;
+    this._state.lastY = this._state.y;
+    this._state.lastGroundPosY = this._state.y;
+    this._state.onGround = false;
   }
   _pushButton(ignoreMacro = false) {
     const objectsUnderPointer = this.input.manager.hitTest(
@@ -1746,12 +1757,6 @@ class GameScene extends UIScene {
     this._level.resetGenericTriggers();
     this._level.resetTimeWarpTriggers();
     this._level.checkToggleTriggers?.(0);
-    this._level.checkPickupTriggers?.(0, this._colorManager);
-    this._level.checkCountTriggers?.(0, this._colorManager);
-    this._level.checkCollisionTriggers?.(0);
-    this._level.checkInstantCountTriggers?.(0, this._colorManager);
-    this._level.checkOnDeathTriggers?.(0);
-    this._level.checkTouchTriggers?.(0);
     this._level.resetVisibility();
     if (this._orbGfx) { this._orbGfx.clear(); }
     this._colorManager.reset();
@@ -1848,6 +1853,7 @@ class GameScene extends UIScene {
       }
 
       this._applyLevelStartOptions();
+      this._applySpawnGroup();
     }
 
     if (this._player && this._player._hitboxTrail) {
@@ -2608,6 +2614,7 @@ class GameScene extends UIScene {
     this._bg.setTint(this._colorManager.getHex(fs));
     level.setGroundColor(this._colorManager.getHex(gs));
     level.setGround2Color?.(this._colorManager.getHex(1009));
+    level.setLineColor?.(this._colorManager.getHex(1002));
     level.applyEnterEffects(this._cameraX);
     level.applyCustomEnterEffects?.(this._cameraX);
     this._stepBeastAnimations(deltaTime);
@@ -2691,8 +2698,8 @@ class GameScene extends UIScene {
     const player = useSecondary ? this._player2 : this._player;
     if (!useSecondary && !trig.usePlayerX) this._playerWorldX = center.cx;
     if (!trig.usePlayerY) {
-      state.y = center.cy;
-      state.lastY = center.cy;
+      state.y = T - center.cy;
+      state.lastY = state.y;
     }
     state.onGround = false;
     state.onCeiling = false;
@@ -2836,7 +2843,7 @@ class GameScene extends UIScene {
         if (child.visible) this._applyChildCameraFilters(child, worldCameraFor, only);
         continue;
       }
-      const depth = child._eeZDepth ?? child.depth;
+      const depth = child._eeZDepth ?? child._depth ?? child.depth;
       if (child._eeCamFilterKey === key && child._eeCamFilterDepth === depth) continue;
       child._eeCamFilterKey = key;
       child._eeCamFilterDepth = depth;
@@ -2866,6 +2873,13 @@ class GameScene extends UIScene {
       pipeline = camera.getPostPipeline("GDShaderPipeline");
     }
     pipeline.uniformValues = uniforms;
+  }
+  _pinUIObjects() {
+    const level = this._level;
+    if (level && !window.isEditor && !this._menuActive) level.pinUIObjects?.(this.cameras.main);
+  }
+  _unpinUIObjects() {
+    this._level?.restoreUIObjects?.();
   }
   _snapLevelContainers() {
     const level = this._level;
@@ -3091,10 +3105,9 @@ class GameScene extends UIScene {
       this._menuRainbowTime += deltaTime / 1000;
       const _rainbowHue = (this._menuRainbowTime * 15) % 360;
       const _rainbowHex = Phaser.Display.Color.HSVToRGB(_rainbowHue / 360, 0.85, 1.0).color;
-      const _groundHex = Phaser.Display.Color.HSVToRGB(_rainbowHue / 360, 0.85, 1.0).color;
       this._bg.setTint(_rainbowHex);
-      this._level.setGroundColor(_groundHex);
-      this._level.setGround2Color?.(_groundHex);
+      this._level.setGroundColor(_rainbowHex);
+      this._level.setGround2Color?.(_rainbowHex);
       return;
     }
     if (this._slideIn) {
@@ -3120,6 +3133,7 @@ class GameScene extends UIScene {
       this._bg.setTint(this._colorManager.getHex(fs));
       this._level.setGroundColor(this._colorManager.getHex(gs));
       this._level.setGround2Color?.(this._colorManager.getHex(1009));
+      this._level.setLineColor?.(this._colorManager.getHex(1002));
       this._level.applyEnterEffects(this._cameraX);
       this._level.updateObjectDebugIds();
       this._updateBackground();
@@ -3569,7 +3583,7 @@ class GameScene extends UIScene {
           }
         }
         this._level.stepFollowTriggers?.(subStepDelta / 60);
-        this._level.flushGroupTransformBatch();
+        this._level.flushGroupTransformBatch(i < subSteps - 1);
         this._level.checkToggleTriggers?.(playerX);
         this._level.checkAnimationTriggers?.(playerX);
         if (this._level.checkTouchAnimationTriggers) {
@@ -3726,6 +3740,7 @@ class GameScene extends UIScene {
     this._bg.setTint(this._colorManager.getHex(fs));
     this._level.setGroundColor(this._colorManager.getHex(gs));
     this._level.setGround2Color?.(this._colorManager.getHex(1009));
+    this._level.setLineColor?.(this._colorManager.getHex(1002));
     this._level.updateObjectDebugIds();
     this._level.applyEnterEffects(this._cameraX);
     this._level.applyCustomEnterEffects?.(this._cameraX);

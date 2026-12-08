@@ -9,9 +9,14 @@
   const flag = (raw, key) => String(raw?.[key] ?? raw?.[String(key)] ?? "0") === "1";
 
   const objectRandom = (spr, slot) => {
+    const cache = spr._areaRandCache || (spr._areaRandCache = []);
+    const cached = cache[slot];
+    if (cached !== undefined) return cached;
     const seed = (Math.round(spr._areaSeedX * 7) * 73856093) ^ (Math.round(spr._areaSeedY * 7) * 19349663) ^ (slot * 83492791);
     const x = Math.sin(seed) * 43758.5453;
-    return (x - Math.floor(x)) * 2 - 1;
+    const value = (x - Math.floor(x)) * 2 - 1;
+    cache[slot] = value;
+    return value;
   };
 
   proto.resetAreaEffects = function () {
@@ -51,6 +56,7 @@
         relative: flag(raw, 287),
         xyMode: flag(raw, 241),
         channel: num(raw, 260),
+        hsv: flag(raw, 278) ? parseChannelHsv(raw?.[49]) : null,
         mainOnly: flag(raw, 65),
         detailOnly: flag(raw, 66),
         params,
@@ -404,7 +410,7 @@
           if (effect.mainOnly && obj._eeIsDetail) return;
           if (effect.detailOnly && !obj._eeIsDetail) return;
           const s = stateFor(false, obj);
-          s.tint = { amount: (1 - v) * (p[265] || 1), channel: effect.channel };
+          s.tint = { amount: (1 - v) * (p[265] || 1), channel: effect.channel, hsv: effect.hsv };
           return;
         }
         const e = this._areaEase(effect, v);
@@ -512,14 +518,18 @@
         if (spr.alpha !== na) spr.alpha = na;
       }
       if (s.tint && spr.setTint) {
-        const color = this._scene?._colorManager?.getColor?.(s.tint.channel);
+        const cm = this._scene?._colorManager;
+        const base = (cm && this._channelTintHex(spr, cm)) ?? spr._areaBaseTint ?? 0xffffff;
+        const color = s.tint.hsv
+          ? applyChannelHsv({ r: (base >> 16) & 255, g: (base >> 8) & 255, b: base & 255 }, s.tint.hsv)
+          : cm?.getColor?.(s.tint.channel);
         if (color) {
-          const base = spr._areaBaseTint ?? 0xffffff;
           const t = Math.max(0, Math.min(1, s.tint.amount));
           const r = ((base >> 16) & 255) + (color.r - ((base >> 16) & 255)) * t;
           const g = ((base >> 8) & 255) + (color.g - ((base >> 8) & 255)) * t;
           const b = (base & 255) + (color.b - (base & 255)) * t;
-          const nt = (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
+          const c8 = v => Math.max(0, Math.min(255, Math.round(v)));
+          const nt = (c8(r) << 16) | (c8(g) << 8) | c8(b);
           if (spr.tintTopLeft !== nt) spr.setTint(nt);
         }
       }
