@@ -2750,7 +2750,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       const _miniS = this.p.isMini ? 0.6 : 1;
       this._dashAnimationSprite.scaleY = this.p.gravityFlipped ? -_miniS : _miniS;
       this._dashAnimationSprite.scaleX = _miniS;
-      const _dashFwd = (typeof playerSpeed === "number" ? playerSpeed : 11.540004) * (typeof d === "number" ? d : 0.9);
+      const _dashFwd = typeof playerSpeed === "number" ? playerSpeed : 11.540004;
       this._dashAnimationSprite.rotation = Math.atan2(-(this.p.dashYVelocity || 0), _dashFwd);
     }
 
@@ -3330,7 +3330,8 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       140: 0xff00ff,
       141: 0xff00ff,
       1704: 0x00ff00,
-      1751: 0xff00ff
+      1751: 0xff00ff,
+      3644: 0xff8c1a
     };
     return colororb[Number(gameObj?.padId ?? gameObj?.orbId)] ?? this._primaryColor();
   }
@@ -5462,40 +5463,22 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
   }
 
   _rotatedRectanglesOverlap(cx1, cy1, hw1, hh1, rotDeg1, cx2, cy2, hw2, hh2, rotDeg2 = 0) {
-    const makeRect = (cx, cy, hw, hh, rotDeg) => {
-      const rad = (Number(rotDeg) || 0) * Math.PI / 180;
-      const cos = Math.cos(rad);
-      const sin = Math.sin(rad);
-      return {
-        cx,
-        cy,
-        hw,
-        hh,
-        ux: { x: cos, y: sin },
-        uy: { x: -sin, y: cos }
-      };
-    };
-
-    const a = makeRect(cx1, cy1, hw1, hh1, rotDeg1);
-    const b = makeRect(cx2, cy2, hw2, hh2, rotDeg2);
-    const axes = [a.ux, a.uy, b.ux, b.uy];
-    const dx = b.cx - a.cx;
-    const dy = b.cy - a.cy;
-
-    for (const axis of axes) {
-      const centerDistance = Math.abs(dx * axis.x + dy * axis.y);
-      const radiusA =
-        a.hw * Math.abs(axis.x * a.ux.x + axis.y * a.ux.y) +
-        a.hh * Math.abs(axis.x * a.uy.x + axis.y * a.uy.y);
-      const radiusB =
-        b.hw * Math.abs(axis.x * b.ux.x + axis.y * b.ux.y) +
-        b.hh * Math.abs(axis.x * b.uy.x + axis.y * b.uy.y);
-
-      if (centerDistance >= radiusA + radiusB) {
-        return false;
-      }
+    const ra = (Number(rotDeg1) || 0) * Math.PI / 180;
+    const rb = (Number(rotDeg2) || 0) * Math.PI / 180;
+    const ac = Math.cos(ra), as = Math.sin(ra);
+    const bc = Math.cos(rb), bs = Math.sin(rb);
+    const dx = cx2 - cx1, dy = cy2 - cy1;
+    for (let i = 0; i < 4; i++) {
+      let x, y;
+      if (i === 0) { x = ac; y = as; }
+      else if (i === 1) { x = -as; y = ac; }
+      else if (i === 2) { x = bc; y = bs; }
+      else { x = -bs; y = bc; }
+      const distance = Math.abs(dx*x + dy*y);
+      const ar = hw1*Math.abs(x*ac + y*as) + hh1*Math.abs(x*(-as) + y*ac);
+      const br = hw2*Math.abs(x*bc + y*bs) + hh2*Math.abs(x*(-bs) + y*bc);
+      if (distance >= ar + br) return false;
     }
-
     return true;
   }
 
@@ -5656,11 +5639,8 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
         }
       }
     }
+    const _stepDashPress = this.p.isDashing ? Math.abs(this.p.dashYVelocity || 0) : 0;
     for (let gameObj of _0x198534) {
-      let left = gameObj.x - gameObj.w / 2;
-      let right = gameObj.x + gameObj.w / 2;
-      let top = gameObj.y - gameObj.h / 2;
-      let bottom = gameObj.y + gameObj.h / 2;
       if (gameObj._bpRot !== gameObj.rotationDegrees || gameObj._bpW !== gameObj.w || gameObj._bpH !== gameObj.h) {
         const rad = gameObj.rotationDegrees * Math.PI / 180;
         const cos = Math.cos(rad);
@@ -5675,18 +5655,23 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       }
       const rotatedHalfWidth = gameObj._bpHalfWidth;
       const rotatedHalfHeight = gameObj._bpHalfHeight;
-      let rotatedLeft = gameObj.x - rotatedHalfWidth;
-      let rotatedRight = gameObj.x + rotatedHalfWidth;
-      let rotatedTop = gameObj.y - rotatedHalfHeight;
-      let rotatedBottom = gameObj.y + rotatedHalfHeight;
       const _broadSize = this.p.isWave ? waveHitSize : playerSize;
       const _hasCircleHitbox = gameObj.hitbox_radius !== undefined && gameObj.hitbox_radius !== null;
+      const _colType = gameObj.type;
+      const _rotatedHazard = !_hasCircleHitbox && _colType === hazardType && gameObj.rotationDegrees % 90 !== 0;
+      const _special = _colType === slopeType || _colType === "portal_teleport";
+      if (!_special) {
+        if (_hasCircleHitbox) {
+          const dx = pieceWidth - gameObj.x, r = gameObj.hitbox_radius + _broadSize;
+          if (dx * dx > r * r) continue;
+        } else if (!_rotatedHazard && (pieceWidth + _broadSize <= gameObj.x - rotatedHalfWidth || pieceWidth - _broadSize >= gameObj.x + rotatedHalfWidth)) continue;
+      }
       let _broadPhaseHit;
       if (_hasCircleHitbox) {
         const _dx = pieceWidth - gameObj.x;
         const _dy = playersY - gameObj.y;
         _broadPhaseHit = (_dx * _dx + _dy * _dy) <= (gameObj.hitbox_radius + _broadSize) * (gameObj.hitbox_radius + _broadSize);
-      } else if (gameObj.type === hazardType && gameObj.rotationDegrees % 90 !== 0) {
+      } else if (_rotatedHazard) {
           const playerRotation = this.p.isWave ? 0 : -this._rotation * 180 / Math.PI;
           _broadPhaseHit = this._rotatedRectanglesOverlap(
               pieceWidth, playersY,
@@ -5696,16 +5681,31 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
               -gameObj.rotationDegrees
           );
       } else {
-        _broadPhaseHit = !(pieceWidth + _broadSize <= rotatedLeft) && !(pieceWidth - _broadSize >= rotatedRight) && !(playersY + _broadSize <= rotatedTop) && !(playersY - _broadSize >= rotatedBottom);
+        _broadPhaseHit = !(_special && (pieceWidth + _broadSize <= gameObj.x - rotatedHalfWidth || pieceWidth - _broadSize >= gameObj.x + rotatedHalfWidth)) && !(playersY + _broadSize <= gameObj.y - rotatedHalfHeight) && !(playersY - _broadSize >= gameObj.y + rotatedHalfHeight);
       }
-      const _colType = gameObj.type;
       if (!_broadPhaseHit && _colType === slopeType && this._wasHoldingShipHeadSlope(gameObj, pieceWidth)) {
         _broadPhaseHit = true;
       }
       if (!_broadPhaseHit && _colType === "portal_teleport") {
         _broadPhaseHit = this._isPlayerTouchingPortalHitbox(gameObj, pieceWidth, playersY, _broadSize, previousWorldX, previousCollisionWorldY);
       }
+      if (!_broadPhaseHit && _colType === sBlockType && this.p.isDashing) {
+        const _sReach = Math.abs(this.p.dashYVelocity || 0) + 2;
+        const _sMinX = gameObj.x - rotatedHalfWidth;
+        const _sMaxX = gameObj.x + rotatedHalfWidth;
+        const _sMinY = gameObj.y - rotatedHalfHeight;
+        const _sMaxY = gameObj.y + rotatedHalfHeight;
+        _broadPhaseHit = pieceWidth + _broadSize > _sMinX && pieceWidth - _broadSize < _sMaxX && playersY + _broadSize + _sReach > _sMinY && playersY - _broadSize - _sReach < _sMaxY;
+      }
       if (_broadPhaseHit) {
+        let left = gameObj.x - gameObj.w / 2;
+        let right = gameObj.x + gameObj.w / 2;
+        let top = gameObj.y - gameObj.h / 2;
+        let bottom = gameObj.y + gameObj.h / 2;
+        const rotatedLeft = gameObj.x - rotatedHalfWidth;
+        const rotatedRight = gameObj.x + rotatedHalfWidth;
+        const rotatedTop = gameObj.y - rotatedHalfHeight;
+        const rotatedBottom = gameObj.y + rotatedHalfHeight;
         if (!_hasCircleHitbox && this._isPortalCollisionType(_colType)) {
           _broadPhaseHit = _colType === "portal_teleport"
             ? this._isPlayerTouchingPortalHitbox(gameObj, pieceWidth, playersY, _broadSize, previousWorldX, previousCollisionWorldY)
@@ -6092,13 +6092,12 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
                 this._setObjectActivated(gameObj, true);
                 _orbInputConsumedThisStep = true;
                 this._consumeOrbActivationInput();
-                const _dashAngleDeg = gameObj.orbRotation || 0;
-                const _dashRad = _dashAngleDeg * Math.PI / 180;
-                const _maxSin = Math.sin(70 * Math.PI / 180);
-                const _rawSin = -Math.sin(_dashRad);
-                const _dashSin = Math.max(-_maxSin, Math.min(_maxSin, _rawSin));
-                const _dashSpeed = 18;
-                const _dashVelY = _dashSin * _dashSpeed;
+                const _dashRad = (gameObj.orbRotation || 0) * Math.PI / 180;
+                const _maxDashAngle = 70 * Math.PI / 180;
+                const _forwardAngle = Math.atan2(Math.sin(_dashRad), Math.abs(Math.cos(_dashRad)));
+                const _dashAngle = Math.max(-_maxDashAngle, Math.min(_maxDashAngle, _forwardAngle));
+                const _dashForward = Number.isFinite(Number(playerSpeed)) ? Number(playerSpeed) : 11.540004;
+                const _dashVelY = -Math.tan(_dashAngle) * _dashForward;
                 if (_orbId === 1751) {
                   this.flipGravity(!this.p.gravityFlipped);
                   this._syncOtherDualGravityForBlueBoost();
@@ -6127,6 +6126,11 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
               this._setObjectActivated(gameObj, true);
               _orbInputConsumedThisStep = true;
               this._consumeOrbActivationInput();
+              if (_orbId === 3644) {
+                this._gameLayer._activateToggleOrb(gameObj);
+                this._markActivatedOrbSprites(gameObj);
+                continue;
+              }
               const _fm = this.flipMod();
               const _cubeJump = 22.360064;
               let _orbVel = 0;
@@ -6382,20 +6386,21 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             this.killPlayer();
             return;
           }
-          const _0xLandBot = (this.p.yVelocity <= 0 || this.p.onGround) && (_0x146a97 >= bottom || _0x869e42 >= bottom);
-          const _0xLandTop = (this.p.yVelocity >= 0 || this.p.onGround) && (_0x3e7199 <= top || _0x135a9d <= top);
+          const _dashPress = _stepDashPress;
+          const _0xLandBot = (this.p.yVelocity <= 0 || this.p.onGround) && (_0x146a97 + _dashPress >= bottom || _0x869e42 >= bottom);
+          const _0xLandTop = (this.p.yVelocity >= 0 || this.p.onGround) && (_0x3e7199 - _dashPress <= top || _0x135a9d <= top);
           const isstandingOnAPlatform = this.p.gravityFlipped ? _0xLandTop : _0xLandBot;
           const _slopeLeadIn = this._slopeRiding && (this.p.gravityFlipped
             ? _0x3e7199 <= top + _solidSize
             : _0x146a97 >= bottom - _solidSize);
           const _sDist = Math.abs(playersY - playersLastY);
           const _waveTol = this.p.isWave ? _solidSize - _0x55559d : 0;
-          const _normalLandBot = _0x146a97 >= bottom && _0x146a97 - bottom <= _sDist + gamemodeAddition;
+          const _normalLandBot = _0x146a97 + _dashPress >= bottom && _0x146a97 - bottom <= _sDist + gamemodeAddition;
           const _coyoteBot = this.p.onGround && !this._slopeRiding && this._slopeExitGrace === 0 && _0x146a97 >= bottom && _0x146a97 - bottom < _solidSize + gamemodeAddition;
           const _skipBot = _0x146a97 < bottom && _0x869e42 >= bottom;
           const _waveLandBot = this.p.isWave && (this.p.yVelocity <= 0 || this.p.onGround) && _0x146a97 < bottom && bottom - _0x146a97 <= _waveTol;
           const _landBot = _normalLandBot || _coyoteBot || _skipBot || _waveLandBot;
-          const _normalLandTop = _0x3e7199 <= top && top - _0x3e7199 <= _sDist + gamemodeAddition;
+          const _normalLandTop = _0x3e7199 - _dashPress <= top && top - _0x3e7199 <= _sDist + gamemodeAddition;
           const _coyoteTop = this.p.onGround && !this._slopeRiding && this._slopeExitGrace === 0 && _0x3e7199 <= top && top - _0x3e7199 < _solidSize + gamemodeAddition;
           const _skipTop = _0x3e7199 > top && _0x135a9d <= top;
           const _waveLandTop = this.p.isWave && (this.p.yVelocity >= 0 || this.p.onGround) && _0x3e7199 > top && _0x3e7199 - top <= _waveTol;
