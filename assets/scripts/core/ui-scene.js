@@ -6434,7 +6434,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       root.add(this.add.rectangle(xPos, centerY, screenWidth, screenHeight, 0, 100 / 255).setInteractive());
       const box = this.add.container(xPos, centerY).setScale(0);
       root.add(box);
-      const W = 620, H = 340;
+      const W = 620, H = 362;
       const corner = this.textures.get("square01_001").source[0].width * 0.325;
       box.add(this._drawScale9(0, 0, W, H, "square01_001", corner, 0xffffff, 1));
       box.add(this.add.bitmapText(0, -H / 2 + 48, "goldFont", "No Song", 42).setOrigin(0.5));
@@ -6445,7 +6445,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         [["Download by using the bar below", "#ffff00"]]
       ];
       lines.forEach((segs, i) => {
-        const y = -62 + i * 34;
+        const y = -H / 2 + 108 + i * 34;
         const parts = segs.map(([text, color]) => this.add.text(0, y, text, { fontFamily: "Arial", fontSize: "26px", color }).setOrigin(0, 0.5));
         let x = -parts.reduce((w, p) => w + p.width, 0) / 2;
         for (const p of parts) {
@@ -6459,7 +6459,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         resolve(play);
       };
       const button = (x, label, w, play) => {
-        const group = this.add.container(x, H / 2 - 52);
+        const group = this.add.container(x, H / 2 - 63);
         const border = this.textures.get("GJ_button01").source[0].width * 0.3;
         group.add(this._drawScale9(0, 0, w, 58, "GJ_button01", border, 0xffffff, 1));
         const hit = this.add.rectangle(0, 0, w, 58).setInteractive();
