@@ -400,18 +400,31 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         playBtnLoading = true;
         playBtn2.setTint(0x666666);
         playBtn2.disableInteractive();
-        let spin = null;
-        let spinTween = null;
+        let ring = null;
+        const drawRing = progress => {
+          if (!ring || !ring.scene) return;
+          const R = playBtn2.displayWidth / 2;
+          ring.clear();
+          ring.lineStyle(R * 0.22, 0x000000, 0.3);
+          ring.strokeCircle(0, 0, R * 1.31);
+          ring.lineStyle(3, 0x000000, 0.85);
+          ring.strokeCircle(0, 0, R * 1.2);
+          ring.strokeCircle(0, 0, R * 1.42);
+          if (progress > 0) {
+            ring.lineStyle(R * 0.07, 0x5cff3a, 1);
+            ring.beginPath();
+            ring.arc(0, 0, R * 1.35, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, progress), false);
+            ring.strokePath();
+          }
+        };
         const setLoading = on => {
-          if (on && !spin && playBtn2.scene) {
-            spin = this.add.image(playBtn2.x, playBtn2.y, "loadingCircle").setScrollFactor(0).setDepth(505).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5);
-            spin.setScale((playBtn2.displayWidth + 40) / spin.width);
-            spinTween = this.tweens.add({ targets: spin, angle: 360, duration: 900, repeat: -1 });
-            this._playOverlayObjects.push(spin);
-          } else if (!on && spin) {
-            spinTween.stop();
-            if (spin.scene) spin.destroy();
-            spin = null;
+          if (on && !ring && playBtn2.scene) {
+            ring = this.add.graphics({ x: playBtn2.x, y: playBtn2.y }).setScrollFactor(0).setDepth(505);
+            this._playOverlayObjects.push(ring);
+            drawRing(0);
+          } else if (!on && ring) {
+            if (ring.scene) ring.destroy();
+            ring = null;
           }
         };
 
@@ -419,6 +432,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         try {
           started = await this._playSelectedOnlineLevel(lvl, {
             loading: setLoading,
+            progress: drawRing,
             start: () => {
               this._audio.stopMusic();
               this._audio.playEffect("playSound_01", { volume: 1 });
@@ -791,7 +805,27 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           body: `levelID=${lvl.id}&secret=Wmfd2893gb7`
         });
         if (!res.ok) throw new Error(`Proxy returned ${res.status}`);
-        const rawResponse = await res.text();
+        let rawResponse;
+        if (res.body && hooks.progress) {
+          const total = Number(res.headers.get("X-Body-Length")) || 0;
+          const reader = res.body.getReader();
+          const chunks = [];
+          let received = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            received += value.length;
+            hooks.progress(total ? received / total : 1 - Math.exp(-received / 200000));
+          }
+          const all = new Uint8Array(received);
+          let at = 0;
+          for (const c of chunks) { all.set(c, at); at += c.length; }
+          rawResponse = new TextDecoder().decode(all);
+          hooks.progress(1);
+        } else {
+          rawResponse = await res.text();
+        }
         if (!rawResponse || rawResponse === "-1" || !rawResponse.includes(":")) return false;
 
         const lvlParts = rawResponse.split("#")[0].split(":");
