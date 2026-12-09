@@ -6435,9 +6435,8 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       const box = this.add.container(xPos, centerY).setScale(0);
       root.add(box);
       const W = 620, H = 340;
-      const corner = this.textures.get("GJ_square06").source[0].width * 0.325;
-      box.add(this.add.nineslice(0, 0, "GJ_square06", null, W, H, corner, corner, corner, corner).setOrigin(0.5).setTint(0x0b1d45));
-      box.add(this.add.nineslice(0, 0, "GJ_square07", null, W, H, corner, corner, corner, corner).setOrigin(0.5).setTint(0xd8d8d8));
+      const corner = this.textures.get("square01_uhd").source[0].width * 0.325;
+      box.add(this.add.nineslice(0, 0, "square01_uhd", null, W / 0.9, H / 0.9, corner, corner, corner, corner).setOrigin(0.5).setScale(0.9));
       box.add(this.add.bitmapText(0, -H / 2 + 48, "goldFont", "No Song", 42).setOrigin(0.5));
       const lines = [
         [["This level uses a ", "#ffffff"], ["custom song", "#60abef"], [" that has", "#ffffff"]],
