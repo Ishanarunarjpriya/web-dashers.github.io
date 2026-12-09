@@ -398,17 +398,36 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._makeBouncyButton(playBtn2, 1, async () => {
         if (playBtnLoading) return;
         playBtnLoading = true;
-        this._audio.stopMusic();
-        this._audio.playEffect("playSound_01", { volume: 1 });
         playBtn2.setTint(0x666666);
         playBtn2.disableInteractive();
+        let spin = null;
+        let spinTween = null;
+        const setLoading = on => {
+          if (on && !spin && playBtn2.scene) {
+            spin = this.add.image(playBtn2.x, playBtn2.y, "loadingCircle").setScrollFactor(0).setDepth(505).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5);
+            spin.setScale((playBtn2.displayWidth + 40) / spin.width);
+            spinTween = this.tweens.add({ targets: spin, angle: 360, duration: 900, repeat: -1 });
+            this._playOverlayObjects.push(spin);
+          } else if (!on && spin) {
+            spinTween.stop();
+            if (spin.scene) spin.destroy();
+            spin = null;
+          }
+        };
 
         let started = false;
         try {
-          started = await this._playSelectedOnlineLevel(lvl);
+          started = await this._playSelectedOnlineLevel(lvl, {
+            loading: setLoading,
+            start: () => {
+              this._audio.stopMusic();
+              this._audio.playEffect("playSound_01", { volume: 1 });
+            }
+          });
         } catch (err) {
           console.warn("Failed to start selected online level", err);
         }
+        if (!started) setLoading(false);
 
         if (!started && playBtn2.scene) {
           playBtnLoading = false;
@@ -687,7 +706,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         }
       });
     };
-    this._playSelectedOnlineLevel = async (lvl) => {
+    this._playSelectedOnlineLevel = async (lvl, hooks = {}) => {
       if (!lvl || !lvl.id) return false;
 
       let _cachedLevelString = null;
@@ -717,10 +736,14 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         } catch(_e) {}
       }
 
+      const _earlySongID = String(_cachedCustomSongID || "").trim();
+      const _songChecked = !!_earlySongID && _earlySongID !== "0";
+      if (_songChecked && !(await window.SongDB.isDownloaded(_earlySongID)) && !(await this._askPlayWithoutSong())) return false;
+      hooks.start?.();
+
       if (_cachedLevelString) {
         const isCustomSong = !!_cachedCustomSongID && _cachedCustomSongID !== "0";
         const customSongID = _cachedCustomSongID;
-        if (isCustomSong && !(await window.SongDB.isDownloaded(customSongID)) && !(await this._askPlayWithoutSong())) return false;
         const officialSong = _cachedOfficialSong;
         const offset = _cachedSongOffset;
 
@@ -761,6 +784,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       const PROXY_BASE = (window._gdProxyUrl || "").replace(/\/$/, "");
       if (!PROXY_BASE) { console.warn("Play online level: window._gdProxyUrl is not configured"); this._showServerErrorPopup(); return false; }
       try {
+        hooks.loading?.(true);
         const res = await fetch(`${PROXY_BASE}/downloadGJLevel22.php`, {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -785,7 +809,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             await window.LevelDB.save(lvl.id, { levelString, officialSong, customSongID, songOffset: offset });
           } catch(_e) {}
         }
-        if (isCustomSong && !(await window.SongDB.isDownloaded(customSongID)) && !(await this._askPlayWithoutSong())) return false;
+        if (isCustomSong && !_songChecked && !(await window.SongDB.isDownloaded(customSongID))) {
+          hooks.loading?.(false);
+          if (!(await this._askPlayWithoutSong())) return false;
+        }
 
         window._onlineLevelId = "online_" + lvl.id;
         window._onlineLevelString = levelString;
