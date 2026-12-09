@@ -416,10 +416,9 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             }
           };
           ring.clear();
-          band(R * 1.08, R * 1.39, Math.PI * 2, 0x000000, 0.25);
-          band(R * 1.055, R * 1.105, Math.PI * 2, 0x000000, 0.9);
-          band(R * 1.377, R * 1.403, Math.PI * 2, 0x000000, 0.9);
-          if (progress > 0) band(R * 1.228, R * 1.292, Math.PI * 2 * Math.min(1, progress), 0x5cff3a, 1);
+          band(R, R * 1.096, Math.PI * 2, 0x000000, 0.45);
+          band(R * 1.177, R * 1.23, Math.PI * 2, 0x000000, 0.45);
+          if (progress > 0) band(R * 1.096, R * 1.177, Math.PI * 2 * Math.min(1, progress), 0x5aff0a, 1);
         };
         const setLoading = on => {
           if (on && !ring && playBtn2.scene) {
