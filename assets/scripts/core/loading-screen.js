@@ -315,7 +315,6 @@ class BootScene extends Phaser.Scene {
       this.load.image("GJ_square06", "assets/ui-graphics/sprites/GJ_square06.png");
       this.load.image("GJ_square67", "assets/ui-graphics/sprites/GJ_square67.png");
       this.load.image("square01_001", "assets/ui-graphics/sprites/square01_001.png");
-      this.load.image("square01_uhd", "assets/ui-graphics/sprites/square01_001-uhd.png");
       this.load.image("loadingCircle", "assets/ui-graphics/sprites/loadingCircle.png");
       this.load.image("GJ_button01", "assets/ui-graphics/sprites/GJ_button_01.png");
       this.load.image("GJ_button02", "assets/ui-graphics/sprites/GJ_button_02.png");
