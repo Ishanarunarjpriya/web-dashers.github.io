@@ -50,10 +50,14 @@ const phaserConfig = {
   backgroundColor: "#000000",
   parent: document.body,
   input: {
-    windowEvents: false
+    windowEvents: false,
+    smoothFactor: 0
   },
   render: {
-    powerPreference: "default"
+    powerPreference: "high-performance",
+    batchSize: 8192,
+    antialiasGL: false,
+    desynchronized: false
   },
   scale: {
     mode: Phaser.Scale.FIT,
@@ -85,6 +89,17 @@ const phaserConfig = {
       return result;
     };
   }
+})();
+(() => {
+  const emitterProto = (Phaser.GameObjects.Particles || {}).ParticleEmitter
+    ? Phaser.GameObjects.Particles.ParticleEmitter.prototype
+    : null;
+  if (!emitterProto || typeof emitterProto.emitParticle !== "function") return;
+  const spawn = emitterProto.emitParticle;
+  emitterProto.emitParticle = function (...args) {
+    if (window.enableParticles === false) return undefined;
+    return spawn.apply(this, args);
+  };
 })();
 new Phaser.Game(phaserConfig);
 

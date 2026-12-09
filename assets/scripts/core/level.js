@@ -4189,6 +4189,7 @@ window.LevelObject = class LevelObject {
       orbObj.multiActivate = String(levelObj._raw?.[99] ?? levelObj._raw?.["99"] ?? "") === "1";
       orbObj.orbRotation = levelObj.rot || 0;
       orbObj._dashHoldTicks = 0;
+      if (levelObj.id === 3644) orbObj._raw = levelObj._raw || {};
       registerCollider(orbObj);
       this.objects.push(orbObj);
       hasCollisionEntry = true;
@@ -6424,6 +6425,15 @@ window.LevelObject = class LevelObject {
     this._followTriggerIdx = 0;
     this._activeFollowTweens = [];
     this._touchFollowTriggerActivated = new Set();
+  }
+
+  _activateToggleOrb(orb) {
+    const raw = orb?._raw || {};
+    this._executeToggleTrigger({
+      uid: orb._eeObjectId,
+      targetGroup: parseInt(raw[51] ?? raw["51"] ?? 0, 10),
+      activate: String(raw[56] ?? raw["56"] ?? "0") === "1"
+    });
   }
 
   _executeToggleTrigger(trig) {
