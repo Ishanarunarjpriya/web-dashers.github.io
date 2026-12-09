@@ -299,10 +299,17 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             featured: !!lvl.featured,
             epic: lvl.epic || 0,
             savedAt: Date.now(),
-            levelString: (_globalMatches && window._onlineLevelString) || null,
             songOffset: (_globalMatches && window._onlineSongOffset) || 0
           });
           localStorage.setItem(_savedKey, JSON.stringify(_savedLevels));
+          if (_globalMatches && window._onlineLevelString) {
+            window.LevelDB.save(numericId, {
+              levelString: window._onlineLevelString,
+              officialSong: lvl.officialSong || 0,
+              customSongID: lvl.customSongID || "",
+              songOffset: window._onlineSongOffset || 0
+            }).catch(() => {});
+          }
         }
       } catch (_e) {}
     };
@@ -506,6 +513,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             sl => String(sl.id).replace(/^online_/, "") !== id
           );
           localStorage.setItem(savedKey, JSON.stringify(updatedLevels));
+          window.LevelDB.delete(id).catch(() => {});
         } catch (err) {
           console.warn("Failed to delete:", err);
           return;
@@ -697,10 +705,22 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           _cachedSongOffset = _cached.songOffset || _cachedSongOffset;
         }
       } catch(_e) {}
+      if (!_cachedLevelString) {
+        try {
+          const _stored = await window.LevelDB.load(lvl.id);
+          if (_stored && _stored.levelString) {
+            _cachedLevelString = _stored.levelString;
+            _cachedCustomSongID = _stored.customSongID || _cachedCustomSongID;
+            _cachedOfficialSong = _stored.officialSong || _cachedOfficialSong;
+            _cachedSongOffset = _stored.songOffset || _cachedSongOffset;
+          }
+        } catch(_e) {}
+      }
 
       if (_cachedLevelString) {
         const isCustomSong = !!_cachedCustomSongID && _cachedCustomSongID !== "0";
         const customSongID = _cachedCustomSongID;
+        if (isCustomSong && !(await window.SongDB.isDownloaded(customSongID)) && !(await this._askPlayWithoutSong())) return false;
         const officialSong = _cachedOfficialSong;
         const offset = _cachedSongOffset;
 
@@ -760,25 +780,19 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         const isCustomSong = !!customSongID && customSongID !== "0";
         const offset = parseFloat(m["45"] || "0") || 0;
 
+        if (levelString) {
+          try {
+            await window.LevelDB.save(lvl.id, { levelString, officialSong, customSongID, songOffset: offset });
+          } catch(_e) {}
+        }
+        if (isCustomSong && !(await window.SongDB.isDownloaded(customSongID)) && !(await this._askPlayWithoutSong())) return false;
+
         window._onlineLevelId = "online_" + lvl.id;
         window._onlineLevelString = levelString;
         window._onlineLevelName = lvl.name || "Online Level";
         window._onlineSongOffset = offset;
         window._onlineSongBuffer = null;
         window._onlineSongKey = null;
-
-        try {
-          const _savedKey = "gd_saved_online_levels";
-          const _all = JSON.parse(localStorage.getItem(_savedKey) || "[]");
-          const _numId = String(lvl.id).replace(/^online_/, "");
-          const _idx = _all.findIndex(sl => String(sl.id).replace(/^online_/, "") === _numId);
-          if (_idx !== -1 && !_all[_idx].levelString) {
-            _all[_idx].levelString = levelString;
-            _all[_idx].officialSong = officialSong;
-            _all[_idx].songOffset = offset;
-            localStorage.setItem(_savedKey, JSON.stringify(_all));
-          }
-        } catch(_e) {}
 
         let songKey = (window.allLevels && window.allLevels[officialSong]) ? window.allLevels[officialSong][0] : `ng_song_${customSongID}`;
         let songArtist = "Unknown";
@@ -802,14 +816,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               songArtist = (ngMap["4"] || "Unknown").replace(/:$/, "").trim();
               songTitle = (ngMap["2"] || "").trim() || null;
             }
-            let arrayBuf = await window.SongDB.load(customSongID);
-            if (!arrayBuf) {
-              const audioRes = await window.fetchSongById(customSongID, {}, decodeURIComponent((ngMap["10"] || "").trim()) || null);
-              if (audioRes && audioRes.ok) {
-                arrayBuf = await audioRes.arrayBuffer();
-                await window.SongDB.save(customSongID, arrayBuf);
-              }
-            }
+            const arrayBuf = await window.SongDB.load(customSongID);
             if (arrayBuf) {
               const decoded = await audioCtx.decodeAudioData(arrayBuf);
               window._onlineSongBuffer = decoded;
@@ -6419,6 +6426,56 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._howToPlayPopup = null;
     }
   }
+  _askPlayWithoutSong() {
+    return new Promise(resolve => {
+      const xPos = screenWidth / 2;
+      const centerY = screenHeight / 2;
+      const root = this.add.container(0, 0).setScrollFactor(0).setDepth(1000);
+      root.add(this.add.rectangle(xPos, centerY, screenWidth, screenHeight, 0, 100 / 255).setInteractive());
+      const box = this.add.container(xPos, centerY).setScale(0);
+      root.add(box);
+      const W = 620, H = 340;
+      const corner = this.textures.get("GJ_square06").source[0].width * 0.325;
+      box.add(this.add.nineslice(0, 0, "GJ_square06", null, W, H, corner, corner, corner, corner).setOrigin(0.5).setTint(0x0b1d45));
+      box.add(this.add.nineslice(0, 0, "GJ_square07", null, W, H, corner, corner, corner, corner).setOrigin(0.5).setTint(0xd8d8d8));
+      box.add(this.add.bitmapText(0, -H / 2 + 48, "goldFont", "No Song", 42).setOrigin(0.5));
+      const lines = [
+        [["This level uses a ", "#ffffff"], ["custom song", "#60abef"], [" that has", "#ffffff"]],
+        [["not been ", "#ffffff"], ["downloaded", "#40e348"], [" yet.", "#ffffff"]],
+        [["Do you want to play without music?", "#ffffff"]],
+        [["Download by using the bar below", "#ffff00"]]
+      ];
+      lines.forEach((segs, i) => {
+        const y = -62 + i * 34;
+        const parts = segs.map(([text, color]) => this.add.text(0, y, text, { fontFamily: "Arial", fontSize: "26px", color }).setOrigin(0, 0.5));
+        let x = -parts.reduce((w, p) => w + p.width, 0) / 2;
+        for (const p of parts) {
+          p.x = x;
+          x += p.width;
+          box.add(p);
+        }
+      });
+      const close = play => {
+        root.destroy();
+        resolve(play);
+      };
+      const button = (x, label, w, play) => {
+        const group = this.add.container(x, H / 2 - 52);
+        const border = this.textures.get("GJ_button01").source[0].width * 0.3;
+        group.add(this._drawScale9(0, 0, w, 58, "GJ_button01", border, 0xffffff, 1));
+        const hit = this.add.rectangle(0, 0, w, 58).setInteractive();
+        group.add(hit);
+        group.add(this.add.bitmapText(-2, -3, "goldFont", label, 40).setOrigin(0.5, 0.5));
+        box.add(group);
+        hit.on("pointerdown", () => { group._pressed = true; this.tweens.killTweensOf(group); this.tweens.add({ targets: group, scaleX: 1.26, scaleY: 1.26, duration: 300, ease: "Bounce.Out" }); });
+        hit.on("pointerout", () => { if (group._pressed) { group._pressed = false; this.tweens.killTweensOf(group); this.tweens.add({ targets: group, scaleX: 1, scaleY: 1, duration: 400, ease: "Bounce.Out" }); } });
+        hit.on("pointerup", () => { if (group._pressed) { group._pressed = false; this.tweens.killTweensOf(group); close(play); } });
+      };
+      button(-95, "Cancel", 175, false);
+      button(115, "Play", 135, true);
+      this.tweens.add({ targets: box, scale: { from: 0, to: 1 }, duration: 660, ease: "Elastic.Out", easeParams: [1, 0.6] });
+    });
+  }
   _buildNewgroundsPopup() {
     if (this._newgroundsPopup || window.levelID) return;
     const xPos = screenWidth / 2;
@@ -11107,6 +11164,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     objects.push(refreshBtn);
     this._makeBouncyButton(refreshBtn, 1, () => {
       try { localStorage.removeItem("gd_saved_online_levels"); } catch(_e) {}
+      window.LevelDB.clear().catch(() => {});
       savedLevelData = [];
       currentPage = 0;
       scrollOffsetY = 0;
