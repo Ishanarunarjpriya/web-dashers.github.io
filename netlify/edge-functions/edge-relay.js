@@ -1,7 +1,7 @@
 const GD = "https://www.boomlings.com/database/";
 const KEY_HASH = "cfa0c1437266d870ffdac8c0053b14765bd66225fdbdbe93d5fa803066b3049d";
 const PAGES = new Set(["getGJLevels21.php", "downloadGJLevel22.php", "getGJSongInfo.php", "getGJDailyLevel.php"]);
-const ORIGINS = new Set(["https://ishanarunarjpriya.github.io", "http://localhost:8767"]);
+const ORIGINS = new Set(["https://ishanarunarjpriya.github.io", "https://web-dashers.github.io", "http://localhost:8767", "http://localhost:8768"]);
 
 const reply = (body, status, extra = {}) => new Response(body, { status, headers: { "Content-Type": "text/plain", ...extra } });
 
