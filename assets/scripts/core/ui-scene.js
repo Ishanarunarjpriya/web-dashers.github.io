@@ -403,19 +403,23 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         let ring = null;
         const drawRing = progress => {
           if (!ring || !ring.scene) return;
-          const R = playBtn2.displayWidth / 2;
+          const R = playBtn2.displayWidth / 2 * 0.95;
+          const band = (r1, r2, sweep, color, alpha) => {
+            const steps = Math.max(2, Math.ceil(sweep / (Math.PI * 2) * 120));
+            ring.fillStyle(color, alpha);
+            for (let i = 0; i < steps; i++) {
+              const a0 = -Math.PI / 2 + sweep * i / steps;
+              const a1 = -Math.PI / 2 + sweep * (i + 1) / steps;
+              const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+              ring.fillTriangle(c0 * r1, s0 * r1, c0 * r2, s0 * r2, c1 * r2, s1 * r2);
+              ring.fillTriangle(c0 * r1, s0 * r1, c1 * r2, s1 * r2, c1 * r1, s1 * r1);
+            }
+          };
           ring.clear();
-          ring.lineStyle(R * 0.22, 0x000000, 0.3);
-          ring.strokeCircle(0, 0, R * 1.31);
-          ring.lineStyle(3, 0x000000, 0.85);
-          ring.strokeCircle(0, 0, R * 1.2);
-          ring.strokeCircle(0, 0, R * 1.42);
-          if (progress > 0) {
-            ring.lineStyle(R * 0.07, 0x5cff3a, 1);
-            ring.beginPath();
-            ring.arc(0, 0, R * 1.35, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, progress), false);
-            ring.strokePath();
-          }
+          band(R * 1.08, R * 1.39, Math.PI * 2, 0x000000, 0.25);
+          band(R * 1.055, R * 1.105, Math.PI * 2, 0x000000, 0.9);
+          band(R * 1.377, R * 1.403, Math.PI * 2, 0x000000, 0.9);
+          if (progress > 0) band(R * 1.228, R * 1.292, Math.PI * 2 * Math.min(1, progress), 0x5cff3a, 1);
         };
         const setLoading = on => {
           if (on && !ring && playBtn2.scene) {
