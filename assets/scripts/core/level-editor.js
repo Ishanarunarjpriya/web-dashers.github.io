@@ -1438,7 +1438,7 @@ class LevelEditor {
             if (!this._state.isFlying && !this._state.isWave && !this._state.isUfo && !this._state.isSwing) {
                 if (this._state.isBall) {
                     const ballOnSurface = this._state.onGround || this._state.onCeiling;
-                    this._player.updateBallRoll(horizontalDelta, ballOnSurface);
+                    this._player.updateBallRoll(horizontalDelta, ballOnSurface, subStepDelta);
                 } else if (this._state.onGround) {
                     this._player.updateGroundRotation(verticalDelta);
                 } else if (this._state.isDashing) {
@@ -1451,7 +1451,7 @@ class LevelEditor {
             if (this._isDual && !this._state2.isDead && !this._state2.isFlying && !this._state2.isWave && !this._state2.isUfo && !this._state2.isSwing) {
                 if (this._state2.isBall) {
                     const ball2OnSurface = this._state2.onGround || this._state2.onCeiling;
-                    this._player2.updateBallRoll(horizontalDelta, ball2OnSurface);
+                    this._player2.updateBallRoll(horizontalDelta, ball2OnSurface, subStepDelta);
                 } else if (this._state2.onGround) {
                     this._player2.updateGroundRotation(verticalDelta);
                 } else if (this._state2.isDashing) {
@@ -3597,7 +3597,7 @@ class LevelEditor {
             const newBgH = this.textures.get(bgKey).source?.[0]?.height;
 
             if (newBgH) {
-                this._bgInitY = newBgH - screenHeight - o;
+                this._bgInitY = newBgH - screenHeight - o + levelBgOffset;
             }
             this._releaseUnusedBackgrounds(bgKey);
         });

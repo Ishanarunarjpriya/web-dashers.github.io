@@ -512,14 +512,22 @@ class GameScene extends UIScene {
     });
   }
   create() {
- window.kbResetHandlers();
- this.events.once("shutdown", () => window.kbResetHandlers());
- const returningFromSecretChallenge = window._mainLevelReturnToSelect && window.currentlevel?.[2] === "level_67";
- if (returningFromSecretChallenge) {
- this.game.registry.remove("autoStartGame");
- this._secretVaultReturnCover = this.add.rectangle(screenWidth / 2, screenHeight / 2, screenWidth, screenHeight, 0x000000)
- .setScrollFactor(0).setDepth(10000);
- }
+    this._menuExitTransitionActive = false;
+    const returningToMenuOverlay = !this.game.registry.get("autoStartGame") && (
+      window._createdLevelReturnToView ||
+      window._editorReturnToLevelViewId ||
+      window._onlineReturnToPlayMenu ||
+      window._mainLevelReturnToSelect
+    );
+    this._menuOpeningFromBlack = !!returningToMenuOverlay;
+    window.kbResetHandlers();
+    this.events.once("shutdown", () => window.kbResetHandlers());
+    const returningFromSecretChallenge = window._mainLevelReturnToSelect && window.currentlevel?.[2] === "level_67";
+    if (returningFromSecretChallenge) {
+      this.game.registry.remove("autoStartGame");
+      this._secretVaultReturnCover = this.add.rectangle(screenWidth / 2, screenHeight / 2, screenWidth, screenHeight, 0x000000)
+        .setScrollFactor(0).setDepth(10000);
+    }
     this.game.events.off("prerender", this._snapLevelContainers, this);
     this.game.events.on("prerender", this._snapLevelContainers, this);
     this.game.events.off("prerender", this._applyWorldCamera, this);
@@ -701,11 +709,10 @@ class GameScene extends UIScene {
  if (this._isMainLevelForCoinDisplay() || window.currentlevel?.[2] === "level_67") {
           window._mainLevelReturnToSelect = true;
         }
- this.game.registry.remove("autoStartGame");
- window.isEditor = false;
- this._audio.stopMusic();
-        this._resumeGame();
-        this.scene.restart();
+        this.game.registry.remove("autoStartGame");
+        window.isEditor = false;
+        this._audio.stopMusic();
+        this._restartToMenuWithFade();
       } else if (!this._menuActive && !this._slideIn && !this._levelWon) {
         this._pauseGame();
       }
@@ -828,10 +835,6 @@ class GameScene extends UIScene {
         }, 150);
       });
     }
-    if (this.game.registry.get("fadeInFromBlack")) {
-      this.game.registry.remove("fadeInFromBlack");
-      this.cameras.main.fadeIn(400, 0, 0, 0);
-    }
     this._createLevelSwitcher();
     const menuMusicEnabled = localStorage.getItem("menuMusicEnabled");
     const shouldPlayMenuMusic = menuMusicEnabled === null ? true : menuMusicEnabled === "true";
@@ -843,7 +846,7 @@ class GameScene extends UIScene {
     } else if (this._audio.isplaying() && !shouldPlayMenuMusic) {
       this._audio.stopMusic();
     }
-    if (window.levelID) {
+    if (window.levelID && !returningToMenuOverlay) {
         this._openSearchMenu();
     }
     if (this.game.registry.get("autoStartGame")) {
@@ -919,6 +922,11 @@ class GameScene extends UIScene {
  } else {
       this._openLevelSelect();
     }
+  }
+  if (returningToMenuOverlay) this._menuOpeningFromBlack = false;
+  if (this.game.registry.get("fadeInFromBlack")) {
+    this.game.registry.remove("fadeInFromBlack");
+    this.cameras.main.fadeIn(400, 0, 0, 0);
   }
   if (this._menuActive && !window._newsAutoOpened && !new URLSearchParams(window.location.search).has("id")) {
  window._newsAutoOpened = true;
@@ -1017,7 +1025,19 @@ class GameScene extends UIScene {
       this._buildPauseOverlay();
     }
   }
-  _resumeGame() {
+  _restartToMenuWithFade() {
+    if (this._menuExitTransitionActive) return;
+    this._menuExitTransitionActive = true;
+    this.game.registry.set("fadeInFromBlack", true);
+    let restarted = false;
+    this.cameras.main.fadeOut(MENU_TRANSITION_DURATION, 0, 0, 0, (_camera, progress) => {
+      if (progress < 1 || restarted) return;
+      restarted = true;
+      this._resumeGame(false);
+      this.scene.restart();
+    });
+  }
+  _resumeGame(resumeAudio = true) {
     if (this._paused) {
       this._setParticleTimeScale(1);
       this._player?.setDeathAnimationPaused?.(false);
@@ -1026,12 +1046,14 @@ class GameScene extends UIScene {
  this._pauseBtn.setVisible(true).setAlpha(window.hidePauseBtn ? 0 : 75 / 255);
 
       if (!this._state.isDead || this._practicedMode?.practiceMode) {
-        this._audio.resumeMusic();
-        this._audio._ensureCorrectMusicMode();
- if (this._checkpointBtnContainer) {
- this._checkpointBtnContainer.setAlpha(window.hidePracticeUI ? 0 : 1);
+        if (resumeAudio) {
+          this._audio.resumeMusic();
+          this._audio._ensureCorrectMusicMode();
+        }
+        if (this._checkpointBtnContainer) {
+          this._checkpointBtnContainer.setAlpha(window.hidePracticeUI ? 0 : 1);
+        }
       }
- }
 
       if (this._pauseContainer) {
         this._pauseContainer.destroy();
@@ -2297,7 +2319,7 @@ class GameScene extends UIScene {
     const sourceHeight = source?.height || source?.image?.height || source?.image?.naturalHeight || 0;
     const mirroredKey = this._createMirroredBackgroundTexture(textureKey);
     this._bg.setTexture(mirroredKey);
-    this._bgInitY = sourceHeight > 0 ? sourceHeight - screenHeight - o : 0;
+    this._bgInitY = sourceHeight > 0 ? sourceHeight - screenHeight - o + levelBgOffset : 0;
     this._bgMirrorTileHeight = sourceHeight > 0 ? sourceHeight * 2 : 0;
   }
 
@@ -3475,7 +3497,7 @@ class GameScene extends UIScene {
       if (!this._state.isFlying && !this._state.isWave && !this._state.isUfo && !this._state.isSwing) {
         if (this._state.isBall) {
           const ballOnSurface = this._state.onGround || this._state.onCeiling;
-          this._player.updateBallRoll(horizontalDelta, ballOnSurface);
+          this._player.updateBallRoll(horizontalDelta, ballOnSurface, subStepDelta);
         } else if (this._state.onGround) {
           this._player.updateGroundRotation(verticalDelta);
         } else if (this._state.isDashing) {
@@ -3487,7 +3509,7 @@ class GameScene extends UIScene {
       if (this._isDual && !this._state2.isDead && !this._state2.isFlying && !this._state2.isWave && !this._state2.isUfo && !this._state2.isSwing) {
         if (this._state2.isBall) {
           const ball2OnSurface = this._state2.onGround || this._state2.onCeiling;
-          this._player2.updateBallRoll(horizontalDelta, ball2OnSurface);
+          this._player2.updateBallRoll(horizontalDelta, ball2OnSurface, subStepDelta);
         } else if (this._state2.onGround) {
           this._player2.updateGroundRotation(verticalDelta);
         } else if (this._state2.isDashing) {
