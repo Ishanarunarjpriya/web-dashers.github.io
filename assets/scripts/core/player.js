@@ -2528,7 +2528,7 @@ class PlayerObject {
   syncSprites(cameraX, cameraY, _0x3afedf, mirrorOffset) {
     const result = this._syncSpritesInner(cameraX, cameraY, _0x3afedf, mirrorOffset);
     const level = this._scene?._level;
-    if (level?.direction < 0) this._reflectReversedSprites();
+    if ((level?.direction < 0) !== !!(this._platformerMode && this._platformerFacingLeft)) this._reflectReversedSprites();
     if (level?.gameplaySideways) this._reflectSidewaysSprites();
     return result;
   }
@@ -2547,6 +2547,29 @@ class PlayerObject {
       sprite.rotation = -sprite.rotation;
       sprite.scaleX = -sprite.scaleX;
     }
+  }
+  _platformerSolidHit(gameObj, x, y, lastY, left, right, top, bottom, size, landBot, landTop) {
+    const flipped = !!this.p.gravityFlipped;
+    const eps = 0.5;
+    if (!(x + size > left && x - size < right && y + size > top + eps && y - size < bottom - eps)) return null;
+    const lands = flipped ? landTop : landBot;
+    if (lands) return null;
+    const flier = this.p.isFlying || this.p.isWave || this.p.isSwing || this.p.isUfo;
+    const headHit = flipped ? landBot : landTop;
+    if (headHit) {
+      if (flier) return null;
+      if (!flipped && this.p.yVelocity > 0) {
+        this.p.y = top - size;
+        this.p.yVelocity = 0;
+      } else if (flipped && this.p.yVelocity < 0) {
+        this.p.y = bottom + size;
+        this.p.yVelocity = 0;
+      }
+      return "skip";
+    }
+    const nx = x < (left + right) / 2 ? left - size : right + size;
+    this._platformerPushX = (this._platformerPushX || 0) + (nx - x);
+    return nx;
   }
   _reflectSidewaysSprites() {
     const px = this._lastScreenX;
@@ -5731,7 +5754,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     }
     const playerSize = this.p.isMini ? 18 : 30;
     const waveHitSize = this.p.isMini ? 6 : 9;
-    const pieceWidth = _0x2f5078 + centerX;
+    let pieceWidth = _0x2f5078 + centerX;
     const previousWorldX = Number.isFinite(this._lastCollisionWorldX) ? this._lastCollisionWorldX : pieceWidth;
     const playersY = this.p.y;
     const playersLastY = this.p.lastY;
@@ -6602,7 +6625,15 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             this._bonkHead(headY + (this.p.gravityFlipped ? _solidSize : -_solidSize));
             continue;
           }
-          if (iscolliding && !_safeOnSurface && !_slopeLeadIn) {
+          if (this._platformerMode && !_safeOnSurface && !_slopeLeadIn) {
+            const _pw = this._platformerSolidHit(gameObj, pieceWidth, playersY, playersLastY, left, right, top, bottom, _solidSize, _landBot, _landTop);
+            if (_pw === "skip") continue;
+            if (_pw !== null) {
+              pieceWidth = _pw;
+              continue;
+            }
+          }
+          if (iscolliding && !_safeOnSurface && !_slopeLeadIn && !this._platformerMode) {
             if (window.noClip) {
               this.p.diedThisFrame = true;
               continue;

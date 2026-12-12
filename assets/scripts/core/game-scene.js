@@ -1688,6 +1688,7 @@ class GameScene extends UIScene {
     fileInput.click();
   }
   _resetGameplayState() {
+    this._resetPlatformer?.();
     this._cameraX = -centerX;
     this._cameraY = 0;
     this._cameraXRef._v = -centerX;
@@ -3417,6 +3418,7 @@ class GameScene extends UIScene {
     let horizontalDelta = subStepDelta * playerSpeed * d * triggerDirection;
     const initialY = this._state.y;
     const initialY2 = this._state2.y;
+    const _platformerOn = !!this._isPlatformerActive?.();
     for (let i = 0; i < subSteps; i++) {
       const sidewaysStep = !!this._level?.gameplaySideways && !this._isDual;
       if (sidewaysStep) {
@@ -3441,8 +3443,11 @@ class GameScene extends UIScene {
       const _primarySharedBefore = this._getDualSharedSignature(this._state);
       this._player.updateJump(verticalDelta);
       this._state.y += this._state.yVelocity * verticalDelta;
+      if (_platformerOn) horizontalDelta = this._stepPlatformer(subStepDelta, playerSpeed, this._state);
       this._playerWorldX += horizontalDelta;
+      this._player._platformerMode = _platformerOn;
       this._player.checkCollisions(this._playerWorldX - centerX);
+      if (_platformerOn) this._applyPlatformerWallPush(this._player);
       const _primaryGravityChanged = this._isDual && !!this._state.gravityFlipped !== _primaryGravityBefore;
       const _waveGravitySync = _primaryGravityChanged && this._state.isWave && this._state2.isWave;
       let _primaryGravitySynced = false;
