@@ -1144,6 +1144,7 @@
     const triggers = this._genericTriggers;
     const dt = rawDt * (this.timeWarp || 1);
     this._levelTime += dt;
+    this.updateCounterLabels?.();
     this.updateParticleObjects?.();
     this.updateAreaEffects?.(dt);
     if (triggers.length) {

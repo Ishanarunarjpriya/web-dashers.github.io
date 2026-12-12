@@ -3334,6 +3334,10 @@ window.LevelObject = class LevelObject {
     }
 
     if (parseInt(levelObj.id, 10) === 3643 && !window.isEditor) this._spawnToggleBlock?.(levelObj, linkedObjectId);
+    if (this._isCounterLabel?.(levelObj)) {
+      this._spawnCounterLabel(levelObj, objectDef, linkedObjectId);
+      return objectDef;
+    }
     this._spawnTriggerEditorVisual(levelObj, objectDef, linkedObjectId);
     return objectDef;
   }
@@ -4598,6 +4602,7 @@ window.LevelObject = class LevelObject {
   }
 
   _spawnLevelObjects(_0x35f1ae) {
+    this._counterLabels = [];
     const unknownObjectIds = new Set();
     this._invisibleBlockEntries.length = 0;
     this._activeInvisibleBlocks.clear();
