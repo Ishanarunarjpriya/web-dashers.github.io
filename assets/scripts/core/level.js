@@ -470,6 +470,15 @@ function _isDecorationSlopeId(id) {
   return false;
 }
 
+const SLOPE_GRADIENT_CHILDREN = {
+  1758: { frame: "d_gradient_01_001.png", rot: -45, stretch: 42.426 / 30 },
+  1759: { frame: "d_gradient_01_001.png", rot: -26.565, stretch: 67.082 / 30 },
+  1760: { frame: "d_gradient_b_06_001.png", rot: -45, stretch: 42.426 / 15 },
+  1761: { frame: "d_gradient_b_06_001.png", rot: -26.565, stretch: 67.082 / 15 },
+  1762: { frame: "d_gradient_c_01_001.png", rot: -45, stretch: 42.426 / 30 },
+  1763: { frame: "d_gradient_c_01_001.png", rot: -26.565, stretch: 67.082 / 30 }
+};
+
 function gdObjectScale(levelObj) {
   const uniform = Number(levelObj?.scale);
   const fallback = Number.isFinite(uniform) ? uniform : 1;
@@ -3754,7 +3763,20 @@ window.LevelObject = class LevelObject {
             childrotated += childRotOffset;
           }
 
+          const slopeGradient = SLOPE_GRADIENT_CHILDREN[objectId];
+          if (slopeGradient && childDef.frame === slopeGradient.frame) {
+            let gradRot = slopeGradient.rot;
+            if (flipX) gradRot = -gradRot;
+            if (flipY) gradRot = -gradRot;
+            childrotated += gradRot;
+          }
+
           const childObjectData = { ...levelObj, rot: childrotated };
+          if (slopeGradient && childDef.frame === slopeGradient.frame) {
+            const parentScale = gdObjectScale(levelObj);
+            childObjectData.scaleX = parentScale.x * slopeGradient.stretch;
+            childObjectData.scaleY = parentScale.y;
+          }
           const childRot = Number(childDef.rot) || 0;
           const childQuarterTurns = Math.round(childRot / 90);
           if (childQuarterTurns % 2 !== 0 && Math.abs(childRot - childQuarterTurns * 90) < 0.01 && !gdObjectWarp(levelObj)) {
