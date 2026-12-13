@@ -33741,32 +33741,32 @@ window.allobjects = function() {
     "children": [
       {
         "frame": "d_gradient_c_02_001.png",
-        "localDx": -29.5,
-        "localDy": -29.5,
+        "localDx": -30,
+        "localDy": -30,
         "rot": 0,
         "tint": 65280,
         "z": -1
       },
       {
         "frame": "d_gradient_c_02_001.png",
-        "localDx": 29.5,
-        "localDy": -29.5,
+        "localDx": 30,
+        "localDy": -30,
         "rot": 90,
         "tint": 65280,
         "z": -1
       },
       {
         "frame": "d_gradient_c_02_001.png",
-        "localDx": 29.5,
-        "localDy": 29.5,
+        "localDx": 30,
+        "localDy": 30,
         "rot": 180,
         "tint": 65280,
         "z": -1
       },
       {
         "frame": "d_gradient_c_02_001.png",
-        "localDx": -29.5,
-        "localDy": 29.5,
+        "localDx": -30,
+        "localDy": 30,
         "rot": 270,
         "tint": 65280,
         "z": -1
