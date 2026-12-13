@@ -6573,15 +6573,17 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
           const _waveLandTop = this.p.isWave && (this.p.yVelocity >= 0 || this.p.onGround) && _0x3e7199 > top && _0x3e7199 - top <= _waveTol;
           const _landTop = _normalLandTop || _coyoteTop || _skipTop || _waveLandTop;
           const _safeOnSurface = this.p.isWave ? (_landBot || _landTop) : isstandingOnAPlatform;
-          if ((this.p.safeHeadTicks > 0 || this.p.flipHeadTicks > 0) && !this.p.isFlying && !this.p.isWave && !this.p.isUfo && !_safeOnSurface && pieceWidth + _solidSize - 5 > left && pieceWidth - _solidSize + 5 < right) {
+          if ((this.p.safeHeadTicks > 0 || (this.p.flipHeadTicks > 0 && !this.p.isFlying && !this.p.isUfo)) && !this.p.isWave && !_safeOnSurface && pieceWidth + _solidSize - 5 > left && pieceWidth - _solidSize + 5 < right) {
             let hitHead = false;
-            if (!this.p.gravityFlipped && _landTop && this.p.yVelocity > 0) {
+            const _blockMid = (top + bottom) / 2;
+            const _hPush = this.p.safeHeadTicks > 0 && iscolliding;
+            if (!this.p.gravityFlipped && ((_landTop && (this.p.yVelocity > 0 || playersY > playersLastY)) || (_hPush && playersY < _blockMid))) {
               this.p.y = top - _solidSize;
-              this.p.yVelocity = 0;
+              this.p.yVelocity = Math.min(0, this.p.yVelocity);
               hitHead = true;
-            } else if (this.p.gravityFlipped && _landBot && this.p.yVelocity < 0) {
+            } else if (this.p.gravityFlipped && ((_landBot && (this.p.yVelocity < 0 || playersY < playersLastY)) || (_hPush && playersY > _blockMid))) {
               this.p.y = bottom + _solidSize;
-              this.p.yVelocity = 0;
+              this.p.yVelocity = Math.max(0, this.p.yVelocity);
               hitHead = true;
             }
             if (hitHead) {

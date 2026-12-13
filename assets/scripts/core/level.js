@@ -6702,7 +6702,7 @@ window.LevelObject = class LevelObject {
       }
       const guideHidden = (spr._eePortalGuide && window.enablePortalGuide === false) || (spr._eeOrbGuide && window.enableOrbGuide === false) || spr._beastStaticHidden === true;
       const isVisible = !guideHidden && spr._eeToggledOffGroups.size === 0;
-      if (typeof spr.setVisible === "function") spr.setVisible(isVisible);
+      if (typeof spr.setVisible === "function") spr.setVisible(isVisible && (!spr._eeEditorOnly || !!window.isEditor));
       if (isVisible && !spr.active) {
         (this._colorPendingSprites ||= new Set()).add(spr);
         (this._alphaPendingSprites ||= new Set()).add(spr);
@@ -6875,7 +6875,7 @@ window.LevelObject = class LevelObject {
         seenSprites.add(spr);
         if (spr._eeToggledOffGroups) spr._eeToggledOffGroups.clear();
         const guideHidden = (spr._eePortalGuide && window.enablePortalGuide === false) || (spr._eeOrbGuide && window.enableOrbGuide === false) || spr._beastStaticHidden === true;
-        if (typeof spr.setVisible === "function") spr.setVisible(!guideHidden);
+        if (typeof spr.setVisible === "function") spr.setVisible(!guideHidden && (!spr._eeEditorOnly || !!window.isEditor));
         spr.active = !guideHidden;
       }
     }
