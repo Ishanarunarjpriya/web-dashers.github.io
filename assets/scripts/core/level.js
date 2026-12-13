@@ -279,7 +279,7 @@ const FORCE_BLOCK_IDS = new Set([2069, 3645]);
 const J_BLOCK_OBJECT_ID = 1813;
 const S_BLOCK_OBJECT_ID = 1829;
 const H_BLOCK_OBJECT_ID = 1859;
-const LETTER_BLOCK_IDS = new Set([J_BLOCK_OBJECT_ID, S_BLOCK_OBJECT_ID, H_BLOCK_OBJECT_ID]);
+const LETTER_BLOCK_IDS = new Set([J_BLOCK_OBJECT_ID, S_BLOCK_OBJECT_ID, H_BLOCK_OBJECT_ID, 2866]);
 const _SLOPE_DATA = {
   289:{gw:1,gh:1,angle:45,sq:false,dir:1}, 291:{gw:2,gh:1,angle:22.5,sq:false,dir:-1},
   294:{gw:1,gh:1,angle:45,sq:false},295:{gw:2,gh:1,angle:22.5,sq:false},
