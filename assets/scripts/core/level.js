@@ -6316,13 +6316,9 @@ window.LevelObject = class LevelObject {
     };
     const topOpacity = (spr, fallback) => {
       let op = fallback;
-      let lastGid = -Infinity;
       for (const g of spr._eeGroups) {
-        const n = Number(g);
-        if (opacities[g] !== undefined && n > lastGid) {
-          lastGid = n;
-          op = opacities[g];
-        }
+        if (opacities[g] === undefined) continue;
+        op = (op === undefined ? 1 : op) * opacities[g];
       }
       return op;
     };
@@ -6344,7 +6340,7 @@ window.LevelObject = class LevelObject {
       for (const spr of sprites) {
         if (!spr || !spr.active) continue;
         if (spr._eeActive) continue;
-        const op = !fullApply && spr._eeGroups && spr._eeGroups.length > 1 ? topOpacity(spr, groupOp) : groupOp;
+        const op = spr._eeGroups && spr._eeGroups.length > 1 ? topOpacity(spr, undefined) : groupOp;
         applyAlpha(spr, op);
       }
     }
@@ -7866,7 +7862,7 @@ window.LevelObject = class LevelObject {
     if (groups && groups.length && opacities) {
       for (let i = 0; i < groups.length; i++) {
         const g = opacities[groups[i]];
-        if (g !== undefined && g < op) op = g;
+        if (g !== undefined) op *= g;
       }
     }
     const chCm = spr && spr._eeColorChannel && this._scene && this._scene._colorManager;
