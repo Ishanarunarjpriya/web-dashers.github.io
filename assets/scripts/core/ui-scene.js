@@ -6457,6 +6457,96 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     this.EditInfoText.destroy();
     this.EditInfoText = null;
   }
+  _buildGraphicsPopup() {
+    if (this._graphicsPopup) return;
+    const xPos = screenWidth / 2;
+    const yPos = 320;
+    const W = 760, H = 540;
+    const saved = window.graphicsSettings || { highRes: false, textureQuality: "auto", compressed: true };
+    const draft = { highRes: saved.highRes, textureQuality: saved.textureQuality, compressed: saved.compressed };
+    const QUALITIES = ["auto", "medium", "high"];
+    const QUALITY_LABELS = { auto: "Auto", medium: "Medium", high: "High" };
+    this._graphicsPopup = this.add.container(0, 0).setScrollFactor(0).setDepth(300);
+    this._graphicsPopup.add(this.add.rectangle(xPos, yPos, screenWidth, screenHeight, 0, 100 / 255).setInteractive());
+    const panel = this.add.container(xPos, yPos).setScale(0);
+    this._graphicsPopup.add(panel);
+    const corner = this.textures.get("GJ_square01").source[0].width * 0.325;
+    panel.add(this._drawScale9(0, 0, W, H, "GJ_square01", corner, 0xffffff, 1));
+    panel.add(this.add.bitmapText(0, -H / 2 + 50, "goldFont", "Video Options", 52).setOrigin(0.5));
+    const closeBtn = this.add.image(-W / 2 + 10, -H / 2 + 10, "GJ_WebSheet", "GJ_closeBtn_001.png").setScale(0.8).setInteractive();
+    this._expandHitArea(closeBtn, 2);
+    this._makeBouncyButton(closeBtn, 0.8, () => this._closeGraphicsPopup());
+    panel.add(closeBtn);
+    const addCheck = (y, label, get, set) => {
+      const row = this.add.container(0, y);
+      const text = this.add.bitmapText(0, 0, "bigFont", label, 38).setOrigin(0, 0.5);
+      const check = this.add.image(0, 0, "GJ_GameSheet03", get() ? "GJ_checkOn_001.png" : "GJ_checkOff_001.png").setScale(0.8).setInteractive();
+      const total = 70 + text.width;
+      check.x = -total / 2 + 30;
+      text.x = check.x + 45;
+      this._expandHitArea(check, 1.3);
+      this._makeBouncyButton(check, 0.8, () => {
+        set(!get());
+        check.setTexture("GJ_GameSheet03", get() ? "GJ_checkOn_001.png" : "GJ_checkOff_001.png");
+      });
+      row.add([check, text]);
+      panel.add(row);
+      return check;
+    };
+    const fsCheck = addCheck(-140, "Fullscreen", () => this.scale.isFullscreen, () => {
+      this._toggleFullscreen();
+      this.time.delayedCall(200, () => fsCheck.setTexture("GJ_GameSheet03", this.scale.isFullscreen ? "GJ_checkOn_001.png" : "GJ_checkOff_001.png"));
+    });
+    addCheck(-65, "High Resolution", () => draft.highRes, v => { draft.highRes = v; updateHint(); });
+    panel.add(this.add.bitmapText(0, 15, "goldFont", "Texture Quality", 46).setOrigin(0.5));
+    const qualityText = this.add.bitmapText(0, 80, "bigFont", QUALITY_LABELS[draft.textureQuality], 44).setOrigin(0.5);
+    panel.add(qualityText);
+    const hint = this.add.bitmapText(0, 132, "bigFont", "", 20).setOrigin(0.5).setTint(0xb4c8ff);
+    panel.add(hint);
+    const updateHint = () => {
+      const scale = draft.highRes ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
+      const uhd = draft.textureQuality === "high" || (draft.textureQuality === "auto" && scale > 1);
+      hint.setText(uhd ? "UHD textures" + (scale > 1 ? "" : " (best with High Resolution)") : "HD textures");
+    };
+    const stepQuality = dir => {
+      const i = (QUALITIES.indexOf(draft.textureQuality) + dir + QUALITIES.length) % QUALITIES.length;
+      draft.textureQuality = QUALITIES[i];
+      qualityText.setText(QUALITY_LABELS[draft.textureQuality]);
+      updateHint();
+    };
+    for (const dir of [-1, 1]) {
+      const arrow = this.add.image(dir * 170, 80, "GJ_GameSheet03", "GJ_arrow_01_001.png").setScale(0.6).setFlipX(dir > 0).setInteractive();
+      this._expandHitArea(arrow, 1.4);
+      this._makeBouncyButton(arrow, 0.6, () => stepQuality(dir));
+      panel.add(arrow);
+    }
+    updateHint();
+    const border = this.textures.get("GJ_button01").source[0].width * 0.3;
+    const addButton = (x, label, action) => {
+      const grp = this.add.container(x, H / 2 - 70);
+      grp.add(this.add.nineslice(0, 0, "GJ_button01", null, 230, 70, border, border, border, border).setOrigin(0.5));
+      grp.add(this.add.bitmapText(0, -4, "goldFont", label, 50).setOrigin(0.5));
+      const zone = this.add.zone(x, H / 2 - 70, 230, 70).setInteractive();
+      zone._bouncyVisualTarget = grp;
+      this._makeBouncyButton(zone, 1, action);
+      panel.add([grp, zone]);
+    };
+    addButton(-135, "Back", () => this._closeGraphicsPopup());
+    addButton(135, "Apply", () => {
+      const changed = draft.highRes !== saved.highRes || draft.textureQuality !== saved.textureQuality;
+      localStorage.setItem("gd_graphics", JSON.stringify(draft));
+      window.graphicsSettings = draft;
+      if (changed) location.reload();
+      else this._closeGraphicsPopup();
+    });
+    this.tweens.add({ targets: panel, scale: 1, duration: 400, ease: "Back.Out" });
+  }
+  _closeGraphicsPopup() {
+    if (this._graphicsPopup) {
+      this._graphicsPopup.destroy();
+      this._graphicsPopup = null;
+    }
+  }
  _buildHowToPlayPopup() {
   if (this._howToPlayPopup) {
     return;
@@ -10098,7 +10188,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     _makeSettingsBtn(_sColL, _sRow1Y, "Account", _sBtnW2, false, null);
     _makeSettingsBtn(_sColR, _sRow1Y, "How To Play", _sBtnW2, true, () => { this._buildHowToPlayPopup(); });
     _makeSettingsBtn(_sColL, _sRow2Y, "Options", _sBtnW2, true, () => { this._buildSettingsPopup(); });
-    _makeSettingsBtn(_sColR, _sRow2Y, "Graphics", _sBtnW2, false, null);
+    _makeSettingsBtn(_sColR, _sRow2Y, "Graphics", _sBtnW2, true, () => { this._buildGraphicsPopup(); });
     _makeSettingsBtn(_sCol3L, _sRow3Y, "Rate", _sBtnW3, true, () => { this._redirectRate(); });
     _makeSettingsBtn(_sCol3M, _sRow3Y, "Songs", _sBtnW3, true, () => { this._hideSettingsScreen(() => this.time.delayedCall(150, () => this._buildsongspopup())); });
     _makeSettingsBtn(_sCol3R, _sRow3Y, "Help", _sBtnW3, true, () => { this._hideSettingsScreen(() => this.time.delayedCall(150, () => this._buildhelppopup())); });

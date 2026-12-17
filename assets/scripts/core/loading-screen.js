@@ -111,6 +111,44 @@ function loadFont(scene, fontName, fontData) {
   scene.cache.bitmapFont.add(fontName, { data: fontConfig, texture: fontName, frame: null });
 }
 
+const UHD_SHEETS = new Set(["GJ_GameSheet", "GJ_GameSheet02", "GJ_GameSheet03", "GJ_GameSheet04", "GJ_GameSheetGlow", "GJ_GameSheetEditor", "GJ_LaunchSheet", "GJ_ParticleSheet", "FireSheet_01-hd"]);
+const UHD_KEYS = new Set();
+function halveUhdTexture(scene, key) {
+  if (!scene.textures.exists(key)) return;
+  const texture = scene.textures.get(key);
+  const source = texture.source[0];
+  if (!source || source._wdUhd) return;
+  source._wdUhd = true;
+  source.width /= 2;
+  source.height /= 2;
+  for (const name of texture.getFrameNames(false)) {
+    const frame = texture.get(name);
+    if (frame.rotated) frame.updateUVsInverted();
+    else frame.updateUVs();
+  }
+  texture.get("__BASE").setSize(source.width, source.height);
+}
+function loadSheetAtlas(scene, key, file) {
+  const dir = "assets/ui-graphics/sheets/";
+  const atlasURL = dir + file + ".json";
+  if (scene.textures.exists(key)) return;
+  if (!window.useUhdTextures || !UHD_SHEETS.has(file)) {
+    scene.load.atlas(key, dir + file + ".png", atlasURL);
+    return;
+  }
+  if (!scene.load._wdUhdHook) {
+    scene.load._wdUhdHook = true;
+    scene.load.on("complete", () => { for (const k of UHD_KEYS) halveUhdTexture(scene, k); });
+  }
+  UHD_KEYS.add(key);
+  const png = { textureURL: dir + "uhd/" + file + ".png", atlasURL };
+  if (window.useUhdCompressed) {
+    scene.load.texture(key, { ASTC: { type: "KTX", textureURL: dir + "uhd/astc/" + file + ".ktx", atlasURL }, IMG: png });
+  } else {
+    scene.load.atlas(key, png.textureURL, atlasURL);
+  }
+}
+
 class BootScene extends Phaser.Scene {
   constructor() {
     super({ key: "BootScene" });
@@ -254,7 +292,7 @@ class BootScene extends Phaser.Scene {
     this.load.image("ishyLogo", "assets/ui-graphics/sprites/ishy_logo.png");
     this.load.image("gravityLine_001", "assets/ui-graphics/sprites/gravityLine_001.png");
     this.load.atlas("GJ_WebSheet", "assets/ui-graphics/sheets/GJ_WebSheet.png", "assets/ui-graphics/sheets/GJ_WebSheet.json");
-    this.load.atlas("GJ_LaunchSheet", "assets/ui-graphics/sheets/GJ_LaunchSheet.png", "assets/ui-graphics/sheets/GJ_LaunchSheet.json");
+    loadSheetAtlas(this, "GJ_LaunchSheet", "GJ_LaunchSheet");
     this.load.image("goldFont", "assets/fonts/goldFont.png");
     this.load.text("goldFontFnt", "assets/fonts/goldFont.fnt");
     
@@ -283,27 +321,27 @@ class BootScene extends Phaser.Scene {
       this.children.bringToTop(robtopLogo);
       this.children.bringToTop(gjLogo);
       this.children.bringToTop(Logo);
-      this.load.atlas("GJ_GameSheet", "assets/ui-graphics/sheets/GJ_GameSheet.png", "assets/ui-graphics/sheets/GJ_GameSheet.json");
-      this.load.atlas("GJ_GameSheet02", "assets/ui-graphics/sheets/GJ_GameSheet02.png", "assets/ui-graphics/sheets/GJ_GameSheet02.json");
+      loadSheetAtlas(this, "GJ_GameSheet", "GJ_GameSheet");
+      loadSheetAtlas(this, "GJ_GameSheet02", "GJ_GameSheet02");
       this.load.atlas("SecretSheet", "assets/ui-graphics/sheets/SecretSheet.png", "assets/ui-graphics/sheets/SecretSheet.json");
-      this.load.atlas("GJ_GameSheet03", "assets/ui-graphics/sheets/GJ_GameSheet03.png", "assets/ui-graphics/sheets/GJ_GameSheet03.json");
-      this.load.atlas("GJ_GameSheet04", "assets/ui-graphics/sheets/GJ_GameSheet04.png", "assets/ui-graphics/sheets/GJ_GameSheet04.json");
+      loadSheetAtlas(this, "GJ_GameSheet03", "GJ_GameSheet03");
+      loadSheetAtlas(this, "GJ_GameSheet04", "GJ_GameSheet04");
       this.load.atlas("GJ_EditorSheet01", "assets/ui-graphics/sheets/GJ_EditorSheet01.png", "assets/ui-graphics/sheets/GJ_EditorSheet01.json");
-      this.load.atlas("GJ_GameSheetEditor", "assets/ui-graphics/sheets/GJ_GameSheetEditor.png", "assets/ui-graphics/sheets/GJ_GameSheetEditor.json");
-      this.load.atlas("GJ_GameSheetGlow", "assets/ui-graphics/sheets/GJ_GameSheetGlow.png", "assets/ui-graphics/sheets/GJ_GameSheetGlow.json");
+      loadSheetAtlas(this, "GJ_GameSheetEditor", "GJ_GameSheetEditor");
+      loadSheetAtlas(this, "GJ_GameSheetGlow", "GJ_GameSheetGlow");
       this.load.atlas("GJ_GameSheetIcons", "assets/ui-graphics/sheets/GJ_GameSheetIcons.png", "assets/ui-graphics/sheets/GJ_GameSheetIcons.json");
       queueIconAtlases(this, window.iconPreloadAll === false ? getEquippedIconBases() : getAllIconBases());
       this.load.atlas("Wavesheet", "assets/ui-graphics/sheets/Wavesheet.png", "assets/ui-graphics/sheets/Wavesheet.json");
       this.load.json("Spider_AnimDesc", "assets/ui-graphics/sheets/Spider_AnimDesc.json");
       this.load.json("Robot_AnimDesc", "assets/ui-graphics/sheets/Robot_AnimDesc.json");
       window.BeastAnim.preload(this);
-      this.load.atlas("GJ_LaunchSheet", "assets/ui-graphics/sheets/GJ_LaunchSheet.png", "assets/ui-graphics/sheets/GJ_LaunchSheet.json");
+      loadSheetAtlas(this, "GJ_LaunchSheet", "GJ_LaunchSheet");
       this.load.atlas("player_ball_00", "assets/ui-graphics/sheets/player_ball_00.png", "assets/ui-graphics/sheets/player_ball_00.json");
       this.load.atlas("player_dart_00", "assets/ui-graphics/sheets/player_dart_00.png", "assets/ui-graphics/sheets/player_dart_00.json");
       this.load.atlas("CCControlColourPickerSpriteSheet-uhd", "assets/ui-graphics/sheets/CCControlColourPickerSpriteSheet-uhd.png", "assets/ui-graphics/sheets/CCControlColourPickerSpriteSheet-uhd.json");
       this.load.atlas("PixelSheet_01-hd", "assets/ui-graphics/sheets/PixelSheet_01.png", "assets/ui-graphics/sheets/PixelSheet_01.json");
-      this.load.atlas("FireSheet_01-hd", "assets/ui-graphics/sheets/FireSheet_01-hd.png", "assets/ui-graphics/sheets/FireSheet_01-hd.json");
-      this.load.atlas("GJ_ParticleSheet-uhd", "assets/ui-graphics/sheets/GJ_ParticleSheet.png", "assets/ui-graphics/sheets/GJ_ParticleSheet.json");
+      loadSheetAtlas(this, "FireSheet_01-hd", "FireSheet_01-hd");
+      loadSheetAtlas(this, "GJ_ParticleSheet-uhd", "GJ_ParticleSheet");
       this.load.image("bigFont", "assets/fonts/bigFont.png");
       this.load.text("bigFontFnt", "assets/fonts/bigFont.fnt");
       this.load.image("square04_001", "assets/ui-graphics/sprites/square04_001.png");
