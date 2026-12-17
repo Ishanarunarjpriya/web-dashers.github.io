@@ -6539,7 +6539,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       if (changed) location.reload();
       else this._closeGraphicsPopup();
     });
-    this.tweens.add({ targets: panel, scale: 1, duration: 400, ease: "Back.Out" });
+    this.tweens.add({ targets: panel, scale: 1, duration: 660, ease: "Elastic.Out", easeParams: [1, 0.6] });
   }
   _closeGraphicsPopup() {
     if (this._graphicsPopup) {
