@@ -101,7 +101,67 @@ const phaserConfig = {
     return spawn.apply(this, args);
   };
 })();
-new Phaser.Game(phaserConfig);
+(() => {
+  const rendererProto = Phaser.Renderer.WebGL.WebGLRenderer.prototype;
+  const resize = rendererProto.resize;
+  let settings = {};
+  try { settings = JSON.parse(localStorage.getItem("gd_graphics") || "{}"); } catch (e) {}
+  window.graphicsSettings = { highRes: settings.highRes === true, textureQuality: ["auto", "medium", "high"].includes(settings.textureQuality) ? settings.textureQuality : "auto", compressed: settings.compressed !== false };
+  window.getRenderScale = () => window.graphicsSettings.highRes ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
+  window.renderScale = window.getRenderScale();
+  const quality = window.graphicsSettings.textureQuality;
+  window.useUhdTextures = quality === "high" || (quality === "auto" && window.renderScale > 1);
+  window.useUhdCompressed = window.graphicsSettings.compressed;
+  rendererProto.resize = function (width, height) {
+    const gl = this.gl;
+    if (gl && !gl._wdScaled) {
+      gl._wdScaled = true;
+      let boundFramebuffer = null;
+      let viewportBox = null;
+      let scissorBox = null;
+      const bindFramebuffer = gl.bindFramebuffer.bind(gl);
+      const viewport = gl.viewport.bind(gl);
+      const scissor = gl.scissor.bind(gl);
+      const applyViewport = () => {
+        const k = boundFramebuffer ? 1 : window.renderScale;
+        const [x, y, w, h] = viewportBox;
+        viewport(x * k, y * k, w * k, h * k);
+      };
+      const applyScissor = () => {
+        const k = boundFramebuffer ? 1 : window.renderScale;
+        const [x, y, w, h] = scissorBox;
+        scissor(x * k, y * k, w * k, h * k);
+      };
+      gl.bindFramebuffer = (target, framebuffer) => {
+        const changed = !boundFramebuffer !== !framebuffer;
+        boundFramebuffer = framebuffer;
+        bindFramebuffer(target, framebuffer);
+        if (changed && window.renderScale !== 1) {
+          if (viewportBox) applyViewport();
+          if (scissorBox) applyScissor();
+        }
+      };
+      gl.viewport = (x, y, w, h) => {
+        viewportBox = [x, y, w, h];
+        applyViewport();
+      };
+      gl.scissor = (x, y, w, h) => {
+        scissorBox = [x, y, w, h];
+        applyScissor();
+      };
+      Object.defineProperty(gl, "drawingBufferHeight", { get: () => this.canvas.height / window.renderScale });
+    }
+    const k = window.renderScale;
+    const canvasW = Math.round(width * k);
+    const canvasH = Math.round(height * k);
+    if (this.canvas.width !== canvasW || this.canvas.height !== canvasH) {
+      this.canvas.width = canvasW;
+      this.canvas.height = canvasH;
+    }
+    return resize.call(this, width, height);
+  };
+})();
+window._wdGame = new Phaser.Game(phaserConfig);
 
 window.clearGameCache = () => {
   if (window.gameCache) {
