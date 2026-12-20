@@ -67,6 +67,9 @@
                     if (!/^[A-Za-z0-9]+\.php$/.test(page)) return cleanNew + "/blocked";
                     return cleanNew + "/edge-relay?page=" + page;
                 }
+                if (newHost === ISHY_PROXY && path.indexOf("/audio-proxy?url=") === 0) {
+                    return cleanNew + "/?url=" + path.slice("/audio-proxy?url=".length);
+                }
                 if (newHost === ISHY_PROXY && path.indexOf("?url=") === -1) {
                     return cleanNew + "/?url=" + encodeURIComponent("https://www.boomlings.com/database" + path);
                 }
