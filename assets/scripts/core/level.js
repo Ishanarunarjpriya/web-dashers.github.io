@@ -4075,6 +4075,7 @@ window.LevelObject = class LevelObject {
 
   if (objectDef) {
     const registerCollider = col => {
+      if (String(levelObj._raw?.[134] ?? "0") === "1") col.passable = true;
       col._baseX = col.x;
       col._baseY = col.y;
       col._baseRotationDegrees = col.rotationDegrees || 0;

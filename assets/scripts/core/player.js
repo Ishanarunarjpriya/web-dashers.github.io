@@ -6634,6 +6634,12 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
           } else {
             iscolliding = pieceWidth + _0x55559d > left && pieceWidth - _0x55559d < right && playersY + _0x55559d > top && playersY - _0x55559d < bottom;
           }
+          if (gameObj.passable) {
+            const _fromAbove = this.p.gravityFlipped
+              ? _0x135a9d <= top + 1 && this.p.yVelocity >= 0
+              : _0x869e42 >= bottom - 1 && this.p.yVelocity <= 0;
+            if (!_fromAbove) continue;
+          }
           if (this.p.isWave && !this._waveSlideActive) {
               if (!iscolliding) continue;
               if (window.noClip) {
