@@ -4308,10 +4308,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const allLevels = window.allLevels || [];
  const _hiddenLevels = ["level_67"];
  const visibleLevels = allLevels.filter(level => !(level && _hiddenLevels.includes(level[2])));
- const pageCount = visibleLevels.length + 1;
- let currentPageIndex = visibleLevels.findIndex(l => l[2] === window.currentlevel[2]);
+ const pageCount = visibleLevels.length + 2;
+ let currentPageIndex = (window._levelSelectTowerReturn || window.isTowerLevelId?.(window.currentlevel?.[2])) ? visibleLevels.length : visibleLevels.findIndex(l => l[2] === window.currentlevel[2]);
+ window._levelSelectTowerReturn = false;
  if (currentPageIndex < 0) currentPageIndex = 0;
  const isComingSoonPage = () => currentPageIndex >= visibleLevels.length;
+ const isTowerPage = () => currentPageIndex === visibleLevels.length;
  const getPageLevel = () => {
  if (isComingSoonPage()) return visibleLevels[visibleLevels.length - 1] || window.currentlevel || [];
  return visibleLevels[currentPageIndex] || window.currentlevel || [];
@@ -4395,6 +4397,11 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  };
  cardHit.on("pointerdown", (ptr) => {
  onDragStart(ptr);
+ if (isTowerPage()) {
+ this.tweens.killTweensOf(cardBounceContainer, "scale");
+ this.tweens.add({ targets: cardBounceContainer, scale: 1.26, duration: 300, ease: "Bounce.Out" });
+ return;
+ }
  if (isComingSoonPage()) return;
  const levelId = window.currentlevel?.[2];
  if (getLevelCoinRequirement(levelId) > (Number(window._totalsecretcoins) || 0)) return;
@@ -4455,6 +4462,14 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  } else {
  if (ptr.x >= cardX - cardW/2 && ptr.x <= cardX + cardW/2 &&
  ptr.y >= cardY - cardH/2 && ptr.y <= cardY + cardH/2) {
+ if (isTowerPage()) {
+ this.tweens.killTweensOf(cardBounceContainer, "scale");
+ cardBounceContainer.setScale(1);
+ this._audio.playEffect("playSound_01", { volume: 1 });
+ this._closeLevelSelect(true);
+ this._openTowerScreen();
+ return;
+ }
  if (isComingSoonPage()) {
  return;
  }
@@ -4510,6 +4525,15 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const buildCardContent = () => {
  for (const o of cardContentObjs) { this.tweens.killTweensOf(o); o.destroy(); }
  cardContentObjs.length = 0;
+ if (isTowerPage()) {
+ this.tweens.killTweensOf(cardBounceContainer, "scale");
+ cardBounceContainer.setScale(1);
+ const door = this.add.image(0, 10, "GJ_GameSheet04", "theTowerDoor_001.png").setScrollFactor(0).setDepth(155);
+ const label = this.add.image(0, -cardH / 2 - 10, "GJ_GameSheet04", "theTowerLabel_001.png").setScrollFactor(0).setDepth(155);
+ cardContentObjs.push(door, label);
+ cardBounceContainer.add([door, label]);
+ return;
+ }
  if (isComingSoonPage()) {
  this.tweens.killTweensOf(cardBounceContainer, "scale");
  cardBounceContainer.setScale(1);
