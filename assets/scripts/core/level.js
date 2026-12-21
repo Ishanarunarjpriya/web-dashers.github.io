@@ -279,7 +279,7 @@ const FORCE_BLOCK_IDS = new Set([2069, 3645]);
 const J_BLOCK_OBJECT_ID = 1813;
 const S_BLOCK_OBJECT_ID = 1829;
 const H_BLOCK_OBJECT_ID = 1859;
-const LETTER_BLOCK_IDS = new Set([J_BLOCK_OBJECT_ID, S_BLOCK_OBJECT_ID, H_BLOCK_OBJECT_ID]);
+const LETTER_BLOCK_IDS = new Set([J_BLOCK_OBJECT_ID, S_BLOCK_OBJECT_ID, H_BLOCK_OBJECT_ID, 2866]);
 const _SLOPE_DATA = {
   289:{gw:1,gh:1,angle:45,sq:false,dir:1}, 291:{gw:2,gh:1,angle:22.5,sq:false,dir:-1},
   294:{gw:1,gh:1,angle:45,sq:false},295:{gw:2,gh:1,angle:22.5,sq:false},
@@ -3375,8 +3375,17 @@ window.LevelObject = class LevelObject {
   const isSawObjectId = sawObjectIds.has(objectId);
   const isFastSawObjectId = fastSawObjectIds.has(objectId);
 
+  let fadeMargin;
   const registerObjectSprite = (spr) => {
     if (!spr) return;
+    if (fadeMargin === undefined) {
+      const fw = (spr.frame?.realWidth || 0) * Math.abs(spr.scaleX || 1);
+      const fh = (spr.frame?.realHeight || 0) * Math.abs(spr.scaleY || 1);
+      const rot = Math.abs(Number(levelObj.rot) || 0) % 180;
+      const w = rot === 0 ? fw : rot === 90 ? fh : Math.hypot(fw, fh);
+      fadeMargin = Math.max(0, w * 0.5 - 30);
+    }
+    spr._eeFadeMargin = fadeMargin;
     spr._eeObjectId = linkedObjectId;
     if (invisibleBlockEntry) {
       spr._eeInvisibleBlockEntry = invisibleBlockEntry;
@@ -6316,13 +6325,9 @@ window.LevelObject = class LevelObject {
     };
     const topOpacity = (spr, fallback) => {
       let op = fallback;
-      let lastGid = -Infinity;
       for (const g of spr._eeGroups) {
-        const n = Number(g);
-        if (opacities[g] !== undefined && n > lastGid) {
-          lastGid = n;
-          op = opacities[g];
-        }
+        if (opacities[g] === undefined) continue;
+        op = (op === undefined ? 1 : op) * opacities[g];
       }
       return op;
     };
@@ -6344,7 +6349,7 @@ window.LevelObject = class LevelObject {
       for (const spr of sprites) {
         if (!spr || !spr.active) continue;
         if (spr._eeActive) continue;
-        const op = !fullApply && spr._eeGroups && spr._eeGroups.length > 1 ? topOpacity(spr, groupOp) : groupOp;
+        const op = spr._eeGroups && spr._eeGroups.length > 1 ? topOpacity(spr, undefined) : groupOp;
         applyAlpha(spr, op);
       }
     }
@@ -6702,7 +6707,7 @@ window.LevelObject = class LevelObject {
       }
       const guideHidden = (spr._eePortalGuide && window.enablePortalGuide === false) || (spr._eeOrbGuide && window.enableOrbGuide === false) || spr._beastStaticHidden === true;
       const isVisible = !guideHidden && spr._eeToggledOffGroups.size === 0;
-      if (typeof spr.setVisible === "function") spr.setVisible(isVisible);
+      if (typeof spr.setVisible === "function") spr.setVisible(isVisible && (!spr._eeEditorOnly || !!window.isEditor));
       if (isVisible && !spr.active) {
         (this._colorPendingSprites ||= new Set()).add(spr);
         (this._alphaPendingSprites ||= new Set()).add(spr);
@@ -6875,7 +6880,7 @@ window.LevelObject = class LevelObject {
         seenSprites.add(spr);
         if (spr._eeToggledOffGroups) spr._eeToggledOffGroups.clear();
         const guideHidden = (spr._eePortalGuide && window.enablePortalGuide === false) || (spr._eeOrbGuide && window.enableOrbGuide === false) || spr._beastStaticHidden === true;
-        if (typeof spr.setVisible === "function") spr.setVisible(!guideHidden);
+        if (typeof spr.setVisible === "function") spr.setVisible(!guideHidden && (!spr._eeEditorOnly || !!window.isEditor));
         spr.active = !guideHidden;
       }
     }
@@ -7866,7 +7871,7 @@ window.LevelObject = class LevelObject {
     if (groups && groups.length && opacities) {
       for (let i = 0; i < groups.length; i++) {
         const g = opacities[groups[i]];
-        if (g !== undefined && g < op) op = g;
+        if (g !== undefined) op *= g;
       }
     }
     const chCm = spr && spr._eeColorChannel && this._scene && this._scene._colorManager;
@@ -7974,7 +7979,8 @@ window.LevelObject = class LevelObject {
         const _0xeded99 = effectSprite._eeWorldX;
         const _0x1b2883 = _0xeded99 > _0x49c6d8;
         let _0x289aa2;
-        _0x289aa2 = _0x1b2883 ? Math.max(0, Math.min(1, (_0x548004 - _0xeded99) / _0xa24372)) : Math.max(0, Math.min(1, (_0xeded99 - _0x29a51b) / _0xa24372));
+        const _eeMargin = effectSprite._eeFadeMargin || 0;
+        _0x289aa2 = _0x1b2883 ? Math.max(0, Math.min(1, (_0x548004 - _0xeded99 + _eeMargin) / _0xa24372)) : Math.max(0, Math.min(1, (_0xeded99 + _eeMargin - _0x29a51b) / _0xa24372));
         const _eeFadeK = effectSprite._eeDontFade ? 1 : _0x289aa2;
         const _eeEnterK = effectSprite._eeDontEnter ? 1 : _0x289aa2;
         if (_eeFadeK >= 1 && _eeEnterK >= 1) {

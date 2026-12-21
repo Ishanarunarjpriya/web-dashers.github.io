@@ -26,7 +26,7 @@
     <meta property="twitter:image" content="https://web-dashers.github.io/wd_assets/thumbnail_1024.png" />
 
     <!-- Libraries and stuff -->
-    <script src="assets/scripts/game/allObjects.js?v=19"></script>
+    <script src="assets/scripts/game/allObjects.js?v=21"></script>
     <script src="assets/scripts/game/allLevels.js"></script>
     <script src="assets/scripts/libs/phaser.min.js"></script>
     <script src="assets/scripts/libs/pako.min.js"></script>
@@ -66,6 +66,9 @@
                     var page = (urlParam ? decodeURIComponent(urlParam[1]).replace(/^https?:\/\/www\.boomlings\.com\/database/, "") : path).replace(/^\/+/, "").split("?")[0];
                     if (!/^[A-Za-z0-9]+\.php$/.test(page)) return cleanNew + "/blocked";
                     return cleanNew + "/edge-relay?page=" + page;
+                }
+                if (newHost === ISHY_PROXY && path.indexOf("/audio-proxy?url=") === 0) {
+                    return cleanNew + "/?url=" + path.slice("/audio-proxy?url=".length);
                 }
                 if (newHost === ISHY_PROXY && path.indexOf("?url=") === -1) {
                     return cleanNew + "/?url=" + encodeURIComponent("https://www.boomlings.com/database" + path);
@@ -172,7 +175,7 @@
     <script defer src="assets/scripts/utils/level-db.js?v=1"></script>
     <script defer src="assets/scripts/core/beast-anim.js?v=2"></script>
     <script defer src="assets/scripts/core/triggers.js?v=9"></script>
-    <script defer src="assets/scripts/core/level.js?v=117"></script>
+    <script defer src="assets/scripts/core/level.js?v=122"></script>
     <script defer src="assets/scripts/core/level-triggers.js?v=40"></script>
     <script defer src="assets/scripts/core/level-shaders.js?v=13"></script>
     <script defer src="assets/scripts/core/level-particles.js?v=6"></script>
@@ -181,12 +184,12 @@
     <script defer src="assets/scripts/core/level-channels.js?v=4"></script>
     <script defer src="assets/scripts/core/level-gradients.js?v=1"></script>
     <script defer src="assets/scripts/core/level-labels.js?v=1"></script>
-    <script defer src="assets/scripts/core/player.js?v=92"></script>
+    <script defer src="assets/scripts/core/player.js?v=95"></script>
     <script defer src="assets/scripts/core/audio.js?v=10"></script>
     <script defer src="assets/scripts/core/loading-screen.js?v=18"></script>
     <script defer src="assets/scripts/core/level-editor.js?v=20"></script>
     <script defer src="assets/scripts/core/ui-scene.js?v=16"></script>
-    <script defer src="assets/scripts/core/game-scene.js?latest103"></script>
+    <script defer src="assets/scripts/core/game-scene.js?latest104"></script>
     <script defer src="assets/scripts/core/platformer.js?v=3"></script>
     <script defer src="assets/scripts/core/main.js?v=20"></script>
     <script>
