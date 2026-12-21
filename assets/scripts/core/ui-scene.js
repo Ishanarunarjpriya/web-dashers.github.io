@@ -4197,7 +4197,9 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const sh = screenHeight;
  const cx = sw / 2;
  const cy = sh / 2;
- let { bgHex, groundHex } = this._parseLevelColors(window.currentlevel[2]);
+ const TOWER_PAGE_COLORS = { bgHex: 0x252a30, groundHex: 0x252a30 };
+ const opensOnTower = !!(window._levelSelectTowerReturn || window.isTowerLevelId?.(window.currentlevel?.[2]));
+ let { bgHex, groundHex } = opensOnTower ? TOWER_PAGE_COLORS : this._parseLevelColors(window.currentlevel[2]);
  const drawOverlay = (gfx, colorHex, isEveryEnd = false) => {
  gfx.clear();
  const rRaw = (colorHex >> 16) & 0xff;
@@ -4226,7 +4228,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const getLevelCoinRequirement = (levelId) => levelCoinRequirements[levelId] || 0;
  this._fadeThroughBlack();
  const overlay = this.add.graphics().setScrollFactor(0).setDepth(150);
- drawOverlay(overlay, bgHex, isEveryEnd(window.currentlevel[2]));
+ drawOverlay(overlay, bgHex, !opensOnTower && isEveryEnd(window.currentlevel[2]));
  this._levelSelectOverlay = overlay;
  const tableBottom = this.add.image(cx, - 1, "GJ_GameSheet03", "GJ_topBar_001.png").setScrollFactor(0).setDepth(152).setOrigin(0.5, 0);
  const groundY = sh + 160;
@@ -4309,7 +4311,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const _hiddenLevels = ["level_67"];
  const visibleLevels = allLevels.filter(level => !(level && _hiddenLevels.includes(level[2])));
  const pageCount = visibleLevels.length + 2;
- let currentPageIndex = (window._levelSelectTowerReturn || window.isTowerLevelId?.(window.currentlevel?.[2])) ? visibleLevels.length : visibleLevels.findIndex(l => l[2] === window.currentlevel[2]);
+ let currentPageIndex = opensOnTower ? visibleLevels.length : visibleLevels.findIndex(l => l[2] === window.currentlevel[2]);
  window._levelSelectTowerReturn = false;
  if (currentPageIndex < 0) currentPageIndex = 0;
  const isComingSoonPage = () => currentPageIndex >= visibleLevels.length;
@@ -4320,6 +4322,8 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  };
  const applyCurrentPage = () => {
  this._levelSelectIsComingSoonPage = isComingSoonPage();
+ infoBtn.setVisible(!isComingSoonPage());
+ deathsBtn.setVisible(!isComingSoonPage());
  if (!isComingSoonPage() && visibleLevels[currentPageIndex]) {
  window.currentlevel = [...visibleLevels[currentPageIndex]];
  }
@@ -4367,6 +4371,20 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
 
  const cardHit = this.add.zone(cardX, cardY, cardW, cardH)
  .setScrollFactor(0).setDepth(156).setInteractive();
+ const towerCardY = cy + 20;
+ const towerCardH = 240;
+ const isTowerHit = (px, py) => {
+ const hy = isTowerPage() ? towerCardY : cardY;
+ const hh = isTowerPage() ? towerCardH : cardH;
+ return px >= cardX - cardW / 2 && px <= cardX + cardW / 2 && py >= hy - hh / 2 && py <= hy + hh / 2;
+ };
+ const syncCardHitBounds = () => {
+ const hy = isTowerPage() ? towerCardY : cardY;
+ const hh = isTowerPage() ? towerCardH : cardH;
+ cardBounceContainer.y = hy;
+ cardHit.y = hy;
+ cardHit.setSize(cardW, hh);
+ };
  const dragState = {
  pressed: false,
  dragging: false,
@@ -4460,8 +4478,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  this.events.on("preupdate", snapUpdate);
  }
  } else {
- if (ptr.x >= cardX - cardW/2 && ptr.x <= cardX + cardW/2 &&
- ptr.y >= cardY - cardH/2 && ptr.y <= cardY + cardH/2) {
+ if (isTowerHit(ptr.x, ptr.y)) {
  if (isTowerPage()) {
  this.tweens.killTweensOf(cardBounceContainer, "scale");
  cardBounceContainer.setScale(1);
@@ -4525,13 +4542,34 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const buildCardContent = () => {
  for (const o of cardContentObjs) { this.tweens.killTweensOf(o); o.destroy(); }
  cardContentObjs.length = 0;
+ syncCardHitBounds();
  if (isTowerPage()) {
  this.tweens.killTweensOf(cardBounceContainer, "scale");
  cardBounceContainer.setScale(1);
- const door = this.add.image(0, 10, "GJ_GameSheet04", "theTowerDoor_001.png").setScrollFactor(0).setDepth(155);
- const label = this.add.image(0, -cardH / 2 - 10, "GJ_GameSheet04", "theTowerLabel_001.png").setScrollFactor(0).setDepth(155);
- cardContentObjs.push(door, label);
- cardBounceContainer.add([door, label]);
+ const door = this.add.image(0, 0, "GJ_GameSheet04", "theTowerDoor_001.png").setScrollFactor(0).setDepth(155);
+ const label = this.add.image(0, -172, "GJ_GameSheet04", "theTowerLabel_001.png").setScrollFactor(0).setDepth(155);
+ if (!this.textures.exists("_towerPortalParticle")) {
+ const g = this.make.graphics({ x: 0, y: 0, add: false });
+ g.fillStyle(0xffffff, 1);
+ g.fillRect(0, 0, 12, 12);
+ g.generateTexture("_towerPortalParticle", 12, 12);
+ g.destroy();
+ }
+ const portalParticles = this.add.particles(0, 12, "_towerPortalParticle", {
+ x: { min: -92, max: 92 },
+ y: { min: -68, max: 68 },
+ speedX: { min: -28, max: 28 },
+ speedY: { min: -36, max: 12 },
+ lifespan: { min: 700, max: 1400 },
+ scale: { start: 0.9, end: 0 },
+ alpha: { start: 0.9, end: 0 },
+ tint: [0x00d9ff, 0x00a2ff, 0x3b82ff],
+ blendMode: Phaser.BlendModes.ADD,
+ frequency: 65,
+ quantity: 1
+ }).setScrollFactor(0).setDepth(156);
+ cardContentObjs.push(door, label, portalParticles);
+ cardBounceContainer.add([door, label, portalParticles]);
  return;
  }
  if (isComingSoonPage()) {
@@ -4744,8 +4782,8 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  currentPageIndex = (currentPageIndex + dir + pageCount) % pageCount;
  applyCurrentPage();
  const pageLevel = getPageLevel();
- const newColors = this._parseLevelColors(pageLevel[2]);
- const dark = isEveryEnd(pageLevel[2]);
+ const newColors = isTowerPage() ? TOWER_PAGE_COLORS : this._parseLevelColors(pageLevel[2]);
+ const dark = !isTowerPage() && isEveryEnd(pageLevel[2]);
  const slideDist = cardW - 200;
  const slideOutTarget = -dir * slideDist;
  const slideInStart = dir * slideDist;
@@ -4989,7 +5027,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           { frame: "GJ_menuBtn_001.png", atlas: "GJ_WebSheet", action: () => {
               this._audio.playEffect("quitSound_01");
               this._queueGameplayLevelViewReturn();
-              if (this._isMainLevelForCoinDisplay() || window.currentlevel?.[2] === "level_67") {
+              if (this._isMainLevelForCoinDisplay() || window.isTowerLevelId?.(window.currentlevel?.[2]) || window.currentlevel?.[2] === "level_67") {
                 window._mainLevelReturnToSelect = true;
               }
               this.game.registry.remove("autoStartGame");
@@ -8291,7 +8329,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       action: () => {
         this._audio.playEffect("quitSound_01");
         this._queueGameplayLevelViewReturn();
-        if (this._isMainLevelForCoinDisplay() || window.currentlevel?.[2] === "level_67") {
+        if (this._isMainLevelForCoinDisplay() || window.isTowerLevelId?.(window.currentlevel?.[2]) || window.currentlevel?.[2] === "level_67") {
           window._mainLevelReturnToSelect = true;
         }
         this.game.registry.remove("autoStartGame");

@@ -8,7 +8,7 @@
     ["", "The Secret Hollow", "level_5004", ["RobTop", ""]]
   ];
   const DOOR_POS = [[-191, 178.5], [207.5, 67], [-191, -42.5], [115, -151]];
-  const COIN_OFFSETS = [[24, -64], [64, -80], [104, -64]];
+  const COIN_OFFSETS = [[-40, -64], [0, -80], [40, -64]];
   const GODRAYS = [
     [50, 0, 125, 5.0, 4.0, 13],
     [25, 125, 0, 3.0, 2.5, 23],
@@ -153,27 +153,27 @@
       const x = W / 2;
       const y = H / 2 - dy * 2;
       const ray = this._towerAdd(this.add.image(x, y, "TowerSheet", "godray01_001.png").setOrigin(1, 0.5), 301);
-      ray.setScale((W * 0.75) / ray.width, sy).setAngle(30).setTint(0xffc800).setBlendMode(Phaser.BlendModes.ADD).setAlpha(p1 / 255);
+      ray.setScale((W * 0.75) / ray.width, sy).setAngle(30).setTint(0xffc800).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.22 * p1 / 255);
       const loopRay = () => {
         if (!ray.active) return;
         this.tweens.chain({
           targets: ray,
           tweens: [
-            { alpha: p2 / 255, duration: dur * 1000, ease: "Quad.InOut" },
-            { alpha: p3 / 255, duration: dur * 1000, ease: "Quad.InOut" }
+            { alpha: 0.22 * p2 / 255, duration: dur * 1000, ease: "Quad.InOut" },
+            { alpha: 0.22 * p3 / 255, duration: dur * 1000, ease: "Quad.InOut" }
           ],
           onComplete: () => this.time.delayedCall(Math.random() * 1000, loopRay)
         });
       };
       loopRay();
       const shine = this._towerAdd(this.add.image(x, y, "TowerSheet", "towerShine.png"), 305);
-      shine.setScale(1.2, 1.44).setTint(0xffc800).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.9 * p1 / 255);
+      shine.setScale(1.2, 1.44).setTint(0xffc800).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.18 * p1 / 255);
       this.tweens.chain({
         targets: shine,
         loop: -1,
         tweens: [
-          { alpha: 0.9 * p2 / 255, duration: dur * 1000, ease: "Quad.InOut" },
-          { alpha: 0.9 * p3 / 255, duration: dur * 1000, ease: "Quad.InOut" }
+          { alpha: 0.18 * p2 / 255, duration: dur * 1000, ease: "Quad.InOut" },
+          { alpha: 0.18 * p3 / 255, duration: dur * 1000, ease: "Quad.InOut" }
         ]
       });
       shines.push(shine, ray);
@@ -248,7 +248,7 @@
       const frame = done ? "towerDoor_open_001.png" : open ? "towerDoor_unlocked_001.png" : "towerDoor_locked_001.png";
       const door = this.add.image(dx, dy, "TowerSheet", frame);
       C.add(door);
-      if (!done && !open) door.setTint(0xd1e5ff);
+      if (!done && !open) door.setTint(0xd1e5ff).setFlipY(true).setAngle(90);
       if (done || open) {
         door.setInteractive({ useHandCursor: true });
         this._makeBouncyButton(door, 1, () => this._startTowerLevel(lvl));
@@ -284,7 +284,12 @@
   };
 
   proto._towerToast = function (text) {
+    if (this._towerToastText) {
+      this.tweens.killTweensOf(this._towerToastText);
+      this._towerToastText.destroy();
+    }
     const t = this._towerAdd(this.add.bitmapText(screenWidth / 2, screenHeight / 2, "goldFont", text, 30).setOrigin(0.5), 420);
+    this._towerToastText = t;
     this.tweens.add({ targets: t, alpha: 0, delay: 1500, duration: 400, onComplete: () => t.destroy() });
   };
 
@@ -325,7 +330,6 @@
     this._towerBusy = true;
     window.currentlevel = [...lvl];
     window.settingsMap = null;
-    window._towerReturnInside = true;
     this._audio.playEffect("playSound_01", { volume: 0.3 });
     const black = this._towerAdd(this.add.rectangle(screenWidth / 2, screenHeight / 2, screenWidth, screenHeight, 0x000000).setAlpha(0), 450);
     this.tweens.add({ targets: black, alpha: 1, duration: 500 });

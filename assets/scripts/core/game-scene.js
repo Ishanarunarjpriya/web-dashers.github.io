@@ -604,10 +604,11 @@ class GameScene extends UIScene {
       return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
     };
 
-    const _bgGdId = _resolveGdArtId("kA6", parseInt(window._backgroundId || "01", 10) || 1);
+    const _onMenu = !this.game.registry.get("autoStartGame");
+    const _bgGdId = _onMenu ? 1 : _resolveGdArtId("kA6", parseInt(window._backgroundId || "01", 10) || 1);
     window._backgroundId = String(_bgGdId).padStart(2, "0");
 
-    const _groundRaw = window.settingsMap?.["kA7"] ?? ((parseInt(window._groundId || "00", 10) || 0) + 1);
+    const _groundRaw = _onMenu ? 1 : window.settingsMap?.["kA7"] ?? ((parseInt(window._groundId || "00", 10) || 0) + 1);
     window._groundId = getGroundTextureId(_groundRaw);
 
     const _bgId = window._backgroundId;
@@ -707,7 +708,7 @@ class GameScene extends UIScene {
       if (this._paused) {
         this._audio.playEffect("quitSound_01");
  this._queueGameplayLevelViewReturn();
- if (this._isMainLevelForCoinDisplay() || window.currentlevel?.[2] === "level_67") {
+ if (this._isMainLevelForCoinDisplay() || window.isTowerLevelId?.(window.currentlevel?.[2]) || window.currentlevel?.[2] === "level_67") {
           window._mainLevelReturnToSelect = true;
         }
         this.game.registry.remove("autoStartGame");
@@ -3075,7 +3076,7 @@ class GameScene extends UIScene {
     if (this._menuActive) {
       const _anyOverlayOpen = this._iconOverlay || this._creatorOverlay || this._searchOverlay ||
         this._onlineLevelsOverlay || this._settingsLayerOverlay || this._settingsPopup ||
-        this._infoPopup || this._newgroundsPopup || this._newsPopup || this._dailyLevelPopup || this._weeklyLevelPopup || this._eventLevelPopup || this._statsLayerOverlay || this._updateLogPopup;
+        this._infoPopup || this._newgroundsPopup || this._newsPopup || this._dailyLevelPopup || this._weeklyLevelPopup || this._eventLevelPopup || this._statsLayerOverlay || this._updateLogPopup || this._towerObjs;
       if (!_anyOverlayOpen && window.kbIsDown("jump") && !this._spaceWasDown) {
         if (this._creatorMenuOpen) return;
         this._spaceWasDown = true;
