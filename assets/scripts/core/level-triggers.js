@@ -595,7 +595,7 @@
     const scene = this._scene;
     const state = blockId === 10000 ? scene?._state : (scene?._isDual ? scene._state2 : null);
     if (!state) return null;
-    return { x: Number(scene._playerWorldX) || 0, y: Number(state.y) || 0, half: typeof playerSize === "number" ? playerSize : 20 };
+    return { x: Number(scene._playerWorldX) || 0, y: Number(state.y) || 0, half: this._touchPlayerHalf() };
   };
 
   proto._collisionIdsTouch = function (idA, idB) {
@@ -659,7 +659,7 @@
     }
     const triggers = this._multiTouchLegacy;
     if (!triggers.length) return;
-    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    const halfHitbox = 30 + this._touchPlayerHalf();
     let sets = null;
     for (const trig of triggers) {
       if (Math.abs(playerX - trig.x) > halfHitbox + (trig.touchHalfW ?? 30) - 30) {
@@ -1141,7 +1141,7 @@
   };
 
   proto._checkGenericTouch = function (playerY, playerSlot, playerX, colorManager) {
-    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    const halfHitbox = 30 + this._touchPlayerHalf();
     for (const trig of this._touchGenericTriggers) {
       if (trig.spawnTriggered) continue;
       const pad = halfHitbox - 30;

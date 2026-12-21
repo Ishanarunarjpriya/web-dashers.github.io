@@ -1467,6 +1467,10 @@ window.LevelObject = class LevelObject {
     };
   }
 
+  _touchPlayerHalf() {
+    return this._scene?._state?.isMini ? 18 : 30;
+  }
+
   _touchHalfSize(levelObj) {
     const raw = levelObj?._raw || {};
     const num = (k, d) => {
@@ -4844,7 +4848,7 @@ window.LevelObject = class LevelObject {
     const py = Number(playerY) || 0;
     this._touchColorTriggerActivated ||= new Set();
 
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
 
     if (this._touchColorTriggerSrcLen !== this._colorTriggers.length) this._buildTouchColorTriggers();
@@ -5874,7 +5878,7 @@ window.LevelObject = class LevelObject {
     const py = Number(playerY) || 0;
     this._touchMoveTriggerActivated ||= new Set();
 
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
 
     for (const trig of this._moveTriggers) {
@@ -6223,7 +6227,7 @@ window.LevelObject = class LevelObject {
     const py = Number(playerY) || 0;
     this._touchSpawnTriggerActivated ||= new Set();
 
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
 
     for (const trig of this._spawnTriggers) {
@@ -6282,7 +6286,7 @@ window.LevelObject = class LevelObject {
     const py = Number(playerY) || 0;
     this._touchAlphaTriggerActivated ||= new Set();
 
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
 
     for (const trig of this._alphaTriggers) {
@@ -6459,7 +6463,7 @@ window.LevelObject = class LevelObject {
     const py = Number(playerY) || 0;
     this._touchStopTriggerActivated ||= new Set();
 
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
 
     for (const trig of this._stopTriggers) {
@@ -6525,7 +6529,7 @@ window.LevelObject = class LevelObject {
     const py = Number(playerY) || 0;
     this._touchFollowPlayerYTriggerActivated ||= new Set();
 
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
 
     for (const trig of this._followPlayerYTriggers) {
@@ -6650,7 +6654,7 @@ window.LevelObject = class LevelObject {
     const py = Number(playerY) || 0;
     this._touchFollowTriggerActivated ||= new Set();
 
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
 
     for (const trig of this._followTriggers) {
@@ -6785,7 +6789,7 @@ window.LevelObject = class LevelObject {
     const px = Number(playerX) || 0;
     const py = Number(playerY) || 0;
     this._touchAnimationTriggerActivated ||= new Set();
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
     for (const trig of this._animationTriggers) {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
@@ -6888,7 +6892,7 @@ window.LevelObject = class LevelObject {
     const py = Number(playerY) || 0;
     this._touchToggleTriggerActivated ||= new Set();
 
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
 
     for (const trig of this._toggleTriggers) {
@@ -6977,7 +6981,7 @@ window.LevelObject = class LevelObject {
     const py = Number(playerY) || 0;
     this._touchShakeTriggerActivated ||= new Set();
 
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
 
     for (const trig of this._shakeTriggers) {
@@ -7003,7 +7007,7 @@ window.LevelObject = class LevelObject {
   checkTouchPlayerVisibilityTriggers(playerX, playerY) {
     const px = Number(playerX) || 0;
     const py = Number(playerY) || 0;
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
     for (const trig of this._playerVisTriggers) {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
@@ -7072,7 +7076,7 @@ window.LevelObject = class LevelObject {
     const px = Number(playerX) || 0;
     const py = Number(playerY) || 0;
     this._touchOnDeathTriggerActivated ||= new Set();
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
     for (const trig of this._onDeathTriggers) {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
@@ -7113,7 +7117,7 @@ window.LevelObject = class LevelObject {
     const px = Number(playerX) || 0;
     const py = Number(playerY) || 0;
     this._touchTouchTriggerActivated ||= new Set();
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
     for (const trig of this._touchTriggers) {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
@@ -7193,7 +7197,7 @@ window.LevelObject = class LevelObject {
     const px = Number(playerX) || 0;
     const py = Number(playerY) || 0;
     this._touchPickupTriggerActivated ||= new Set();
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
     for (const trig of this._pickupTriggers) {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
@@ -7262,7 +7266,7 @@ window.LevelObject = class LevelObject {
     const px = Number(playerX) || 0;
     const py = Number(playerY) || 0;
     this._touchCountTriggerActivated ||= new Set();
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
     for (const trig of this._countTriggers) {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
@@ -7381,7 +7385,7 @@ window.LevelObject = class LevelObject {
     const px = Number(playerX) || 0;
     const py = Number(playerY) || 0;
     this._touchInstantCountTriggerActivated ||= new Set();
-    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const playerHalfSize = this._touchPlayerHalf();
     const halfHitbox = 30 + playerHalfSize;
     for (const trig of this._instantCountTriggers) {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
