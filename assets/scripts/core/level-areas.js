@@ -136,8 +136,8 @@
     let d;
     if (effect.mode === 2 || effect.mode === 1) {
       const along = effect.mode === 1 ? x - center.x : y - center.y;
-      d = (along + 2 * p[221] * objectRandom(spr, 1)) ;
-      d *= d >= 0 ? p[263] : p[264];
+      d = along + 2 * p[221] * objectRandom(spr, 1);
+      d = Math.abs(d) * (d >= 0 ? p[263] : p[264]);
     } else {
       const cx = center.x + 2 * p[221] * objectRandom(spr, 1);
       const cy = center.y + 2 * p[253] * objectRandom(spr, 2);
