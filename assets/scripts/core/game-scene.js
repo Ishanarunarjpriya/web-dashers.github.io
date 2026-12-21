@@ -92,8 +92,8 @@ class PracticeMode {
     }
     return this.practiceMode;
   }
-  saveCheckpoint(playerState, playerWorldX, cameraX, scene) {
-    if (!this.practiceMode || playerState.isDead) return false;
+  saveCheckpoint(playerState, playerWorldX, cameraX, scene, fromObject = false) {
+    if ((!this.practiceMode && !fromObject) || playerState.isDead) return false;
     const checkpoint = {
       x: playerWorldX,
       y: playerState.y,
@@ -176,6 +176,7 @@ class PracticeMode {
       timestamp: Date.now()
     };
     this.checkpoints.push(checkpoint);
+    if (fromObject) return checkpoint;
     scene._level?.gameEvent?.(60);
     const checkpointSprite = scene.add.image(playerWorldX, b(playerState.y), "GJ_GameSheet02", "checkpoint_01_001.png")
       .setOrigin(0.5, 0.5)
@@ -3349,7 +3350,7 @@ class GameScene extends UIScene {
       this._deathTimer += deltaTime;
       let _0x237728 = ((this._level.respawnTime ?? 1) * 1000 + (this._hadNewBest ? 400 : 0)) * (window.respawnDelay !== undefined ? window.respawnDelay : 1.0);
       if (this._deathTimer > _0x237728) {
-        if (this._practicedMode.practiceMode) {
+        if (this._practicedMode.practiceMode || this._hasObjectCheckpoint?.()) {
           this._respawnFromCheckpoint();
         } else {
           this._restartLevel();
@@ -3451,6 +3452,7 @@ class GameScene extends UIScene {
       this._player._platformerMode = _platformerOn;
       this._player.checkCollisions(this._playerWorldX - centerX);
       if (_platformerOn) this._applyPlatformerWallPush(this._player);
+      if (this._level._checkpointObjs?.length) this._checkObjectCheckpoints();
       const _primaryGravityChanged = this._isDual && !!this._state.gravityFlipped !== _primaryGravityBefore;
       const _waveGravitySync = _primaryGravityChanged && this._state.isWave && this._state2.isWave;
       let _primaryGravitySynced = false;

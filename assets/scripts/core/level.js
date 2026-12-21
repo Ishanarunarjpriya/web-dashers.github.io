@@ -2940,6 +2940,7 @@ window.LevelObject = class LevelObject {
   const scene = this._scene;
   const objectDef = getObjectFromId(levelObj.id);
 
+  if (parseInt(levelObj?.id ?? 0, 10) === 2063 && !window.isEditor) this._registerCheckpointObject?.(levelObj);
   if (parseInt(levelObj?.id ?? 0, 10) === 749 && !levelObj?._generatedTeleportExit) {
     return objectDef || allObjects[749] || null;
   }

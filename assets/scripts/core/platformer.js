@@ -13,6 +13,8 @@
 
   proto._resetPlatformer = function () {
     this._platEnd = null;
+    this._cpOrder = 0;
+    for (const o of this._level?._checkpointObjs || []) o.active = false;
     this._plat = { camX: NaN, vx: 0, fricRamp: 0, facingLeft: false, lastDir: 0, airTurnTime: -1, time: 0, leftAt: 0, rightAt: 0, leftWas: false, rightWas: false };
     if (this._player) this._player._platformerFacingLeft = false;
   };
@@ -132,6 +134,46 @@
       this._platEnd = null;
       this._levelComplete();
     }
+  };
+
+  proto._hasObjectCheckpoint = function () {
+    return !!this._practicedMode?.checkpoints?.some(c => c.fromObject);
+  };
+
+  proto._checkObjectCheckpoints = function () {
+    if (this._state.isDead || this._levelWon) return;
+    const px = this._playerWorldX;
+    const py = this._state.y;
+    const reach = this._state.isMini ? 33 : 45;
+    for (const cp of this._level._checkpointObjs) {
+      if (cp.active || Math.abs(px - cp.x) > reach || Math.abs(py - cp.y) > reach) continue;
+      cp.active = true;
+      cp.order = (this._cpOrder = (this._cpOrder || 0) + 1);
+      if (cp.spawnGroup > 0) this._level._spawnGroupNow?.(cp.spawnGroup);
+      let pos = { x: cp.x, y: cp.y };
+      if (cp.usePlayerPos) pos = { x: px, y: py };
+      else if (cp.targetGroup > 0) pos = this._platformerEndTarget({ centerGroup: cp.targetGroup, x: cp.x, y: cp.y });
+      const saved = this._practicedMode.saveCheckpoint(this._state, pos.x, this._cameraX, this, true);
+      if (saved && saved !== true) {
+        saved.y = pos.y;
+        saved.yVelocity = 0;
+        saved.fromObject = true;
+        saved.cpOrder = cp.order;
+        saved.respawnGroup = cp.respawnGroup;
+      }
+    }
+  };
+
+  const baseRespawn = proto._respawnFromCheckpoint;
+  proto._respawnFromCheckpoint = function () {
+    const cp = this._practicedMode?.loadLastCheckpoint?.();
+    const result = baseRespawn.apply(this, arguments);
+    if (cp?.fromObject) {
+      for (const o of this._level?._checkpointObjs || []) if (o.active && o.order > cp.cpOrder) o.active = false;
+      this._plat && (this._plat.vx = 0, this._plat.camX = NaN);
+      if (cp.respawnGroup > 0) this._level._spawnGroupNow?.(cp.respawnGroup);
+    }
+    return result;
   };
 
   proto._applyPlatformerWallPush = function (player) {

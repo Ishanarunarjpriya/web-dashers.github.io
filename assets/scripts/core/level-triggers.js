@@ -431,9 +431,26 @@
     this._uiSaved = null;
   };
 
+  proto._registerCheckpointObject = function (levelObj) {
+    const raw = levelObj._raw || {};
+    const list = (this._checkpointObjs ||= []);
+    if (list.some(c => c.src === levelObj)) return;
+    list.push({
+      src: levelObj,
+      x: levelObj.x * 2,
+      y: levelObj.y * 2,
+      spawnGroup: rawInt(raw, 51),
+      targetGroup: rawInt(raw, 71),
+      respawnGroup: rawInt(raw, 448),
+      usePlayerPos: rawBool(raw, 138),
+      active: false
+    });
+  };
+
   proto._initGenericTriggers = function () {
     this._genericTriggers = [];
     this._keyframes = [];
+    this._checkpointObjs = [];
     this._cameraGuides = new Map();
     this._groupScales = {};
     this._scaledSprites = new Set();
