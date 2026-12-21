@@ -6608,16 +6608,32 @@ window.LevelObject = class LevelObject {
     const followGroup = parseInt(trig.followGroup ?? 0, 10);
     if (!Number.isFinite(targetGroup) || targetGroup <= 0 || !Number.isFinite(followGroup) || followGroup <= 0) return;
 
-    const baseFollowOff = this._groupOffsets[followGroup] ? { ...this._groupOffsets[followGroup] } : { x: 0, y: 0 };
+    const anchor = this._followAnchor(followGroup);
     this._activeFollowTweens.push({
       trig,
       elapsed: 0,
-      lastFollowX: baseFollowOff.x,
-      lastFollowY: baseFollowOff.y
+      anchorKind: anchor.kind,
+      lastFollowX: anchor.x,
+      lastFollowY: anchor.y
     });
     if (!this._groupOffsets[targetGroup]) {
       this._groupOffsets[targetGroup] = { x: 0, y: 0 };
     }
+  }
+
+  _followAnchor(groupId) {
+    const sprites = this._groupSprites?.[groupId];
+    if (sprites && this._groupRotations) {
+      for (const spr of sprites) {
+        if (!spr || !spr._eeGroups) continue;
+        if (spr._eeGroups.some(g => this._groupRotations[g]?.centerGroupId > 0)) {
+          return { kind: "rot", x: spr._eeWorldX ?? spr.x, y: spr._eeBaseY ?? spr.y };
+        }
+        break;
+      }
+    }
+    const off = this._groupOffsets[groupId] || { x: 0, y: 0 };
+    return { kind: "off", x: off.x, y: off.y };
   }
 
   checkFollowTriggers(playerX) {
@@ -6658,12 +6674,14 @@ window.LevelObject = class LevelObject {
       const { trig } = anim;
       anim.elapsed += dt;
 
-      const curFollowOff = this._groupOffsets[trig.followGroup] || { x: 0, y: 0 };
-      const deltaX = (curFollowOff.x - anim.lastFollowX) * trig.xMod;
-      const deltaY = (curFollowOff.y - anim.lastFollowY) * trig.yMod;
+      const anchor = this._followAnchor(trig.followGroup);
+      const sameKind = anchor.kind === anim.anchorKind;
+      const deltaX = sameKind ? (anchor.x - anim.lastFollowX) * trig.xMod : 0;
+      const deltaY = sameKind ? (anchor.y - anim.lastFollowY) * trig.yMod : 0;
 
-      anim.lastFollowX = curFollowOff.x;
-      anim.lastFollowY = curFollowOff.y;
+      anim.anchorKind = anchor.kind;
+      anim.lastFollowX = anchor.x;
+      anim.lastFollowY = anchor.y;
 
       if (!this._groupOffsets[trig.targetGroup]) {
         this._groupOffsets[trig.targetGroup] = { x: 0, y: 0 };
