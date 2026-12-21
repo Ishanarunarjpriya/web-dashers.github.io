@@ -1246,7 +1246,7 @@ class GameScene extends UIScene {
  _loadKeybinds() {
  const defaults = {
  jump: ["Space", "KeyG", "KeyL", "KeyW"],
- jump2: ["ArrowUp", "KeyH"],
+ jump2: ["ArrowUp"],
  pause: [],
  restart: ["KeyR"],
  noclip: ["KeyN"],
@@ -3203,7 +3203,7 @@ class GameScene extends UIScene {
     }
    if (!this._applyJumpInput) {
     this._applyJumpInput = () => {
-      const jumpHeld = window.kbIsDown("jump");
+      const jumpHeld = window.kbIsDown("jump") || window.kbIsDown("jump2");
       if (!this._updateLogPopup && jumpHeld && !this._spaceWasDown) {
         this._pushButton();
       } else if (!jumpHeld && this._spaceWasDown && !this.input.activePointer.isDown) {
