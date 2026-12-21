@@ -662,13 +662,14 @@
     const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
     let sets = null;
     for (const trig of triggers) {
-      if (Math.abs(playerX - trig.x) > halfHitbox) {
+      if (Math.abs(playerX - trig.x) > halfHitbox + (trig.touchHalfW ?? 30) - 30) {
         sets = sets || this._getTouchActivatedSets();
         for (const set of sets) set.delete(trig.uid);
         continue;
       }
       const trigY = trig.y ?? 0;
-      const touching = Math.abs(playerY - trigY) <= halfHitbox || (player2Y !== null && player2Y !== undefined && Math.abs(player2Y - trigY) <= halfHitbox);
+      const reachY = halfHitbox + (trig.touchHalfH ?? 30) - 30;
+      const touching = Math.abs(playerY - trigY) <= reachY || (player2Y !== null && player2Y !== undefined && Math.abs(player2Y - trigY) <= reachY);
       if (touching) continue;
       sets = sets || this._getTouchActivatedSets();
       for (const set of sets) set.delete(trig.uid);
@@ -1143,7 +1144,8 @@
     const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
     for (const trig of this._touchGenericTriggers) {
       if (trig.spawnTriggered) continue;
-      const inside = Math.abs(playerX - trig.x) <= halfHitbox && Math.abs(playerY - trig.y) <= halfHitbox;
+      const pad = halfHitbox - 30;
+      const inside = Math.abs(playerX - trig.x) <= (trig.touchHalfW ?? 30) + pad && Math.abs(playerY - trig.y) <= (trig.touchHalfH ?? 30) + pad;
       const key = trig.uid * 2 + playerSlot;
       const wasInside = this._genericTouching.get(key) === true;
       if (inside === wasInside) continue;

@@ -1462,8 +1462,22 @@ window.LevelObject = class LevelObject {
       multiTrigger: String(levelObj?._raw?.[87] ?? levelObj?._raw?.["87"] ?? "0") === "1",
       triggerChannel: parseInt(levelObj?._raw?.[170] ?? 0, 10) || 0,
       ord: parseInt(levelObj?._raw?.[115] ?? 0, 10) || 0,
-      groups
+      groups,
+      ...this._touchHalfSize(levelObj)
     };
+  }
+
+  _touchHalfSize(levelObj) {
+    const raw = levelObj?._raw || {};
+    const num = (k, d) => {
+      const v = parseFloat(raw[k]);
+      return Number.isFinite(v) && v !== 0 ? Math.abs(v) : d;
+    };
+    const base = num(32, 1);
+    const sx = num(128, base);
+    const sy = num(129, base);
+    const turned = Math.abs(Math.round((parseFloat(raw[6]) || 0) / 90)) % 2 === 1;
+    return { touchHalfW: 30 * (turned ? sy : sx), touchHalfH: 30 * (turned ? sx : sy) };
   }
 
   _toggleGroupTriggered(groupId, activate, colorManager) {
@@ -4838,7 +4852,7 @@ window.LevelObject = class LevelObject {
       if (trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.index}`;
       if (this._touchColorTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchColorTriggerActivated.add(uid);
         (triggered ||= []).push(trig);
       }
@@ -5867,7 +5881,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
       if (this._touchMoveTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchMoveTriggerActivated.add(uid);
         this._startMoveTriggerTween(trig);
       }
@@ -6216,7 +6230,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
       if (this._touchSpawnTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchSpawnTriggerActivated.add(uid);
         this._queueSpawnTrigger(trig);
       }
@@ -6275,7 +6289,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
       if (this._touchAlphaTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchAlphaTriggerActivated.add(uid);
         this._startAlphaTriggerTween(trig);
       }
@@ -6452,7 +6466,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
       if (this._touchStopTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchStopTriggerActivated.add(uid);
         this._executeStopTrigger(trig);
       }
@@ -6518,7 +6532,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
       if (this._touchFollowPlayerYTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchFollowPlayerYTriggerActivated.add(uid);
         this._startFollowPlayerYTween(trig);
       }
@@ -6627,7 +6641,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup},${trig.followGroup}`;
       if (this._touchFollowTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchFollowTriggerActivated.add(uid);
         this._startFollowTriggerTween(trig);
       }
@@ -6759,7 +6773,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.animateId}`;
       if (this._touchAnimationTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchAnimationTriggerActivated.add(uid);
         this._executeAnimationTrigger(trig);
       }
@@ -6863,7 +6877,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
       if (this._touchToggleTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchToggleTriggerActivated.add(uid);
         this._executeToggleTrigger(trig);
       }
@@ -6952,7 +6966,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.duration}`;
       if (this._touchShakeTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchShakeTriggerActivated.add(uid);
         this._executeShakeTrigger(trig);
       }
@@ -6977,7 +6991,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.hide}`;
       if (this._touchPlayerVisActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchPlayerVisActivated.add(uid);
         this.playerHidden = trig.hide;
       }
@@ -7046,7 +7060,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
       if (this._touchOnDeathTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchOnDeathTriggerActivated.add(uid);
         this._armOnDeathTrigger(trig);
       }
@@ -7087,7 +7101,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
       if (this._touchTouchTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchTouchTriggerActivated.add(uid);
         this._armTouchTrigger(trig);
       }
@@ -7167,7 +7181,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.itemId}`;
       if (this._touchPickupTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchPickupTriggerActivated.add(uid);
         this._executePickupTrigger(trig, colorManager);
       }
@@ -7236,7 +7250,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
       if (this._touchCountTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchCountTriggerActivated.add(uid);
         this._armCountTrigger(trig, colorManager);
       }
@@ -7355,7 +7369,7 @@ window.LevelObject = class LevelObject {
       if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
       if (this._touchInstantCountTriggerActivated.has(uid)) continue;
-      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+      if (Math.abs(px - trig.x) <= halfHitbox + (trig.touchHalfW ?? 30) - 30 && Math.abs(py - (trig.y ?? 0)) <= halfHitbox + (trig.touchHalfH ?? 30) - 30) {
         this._touchInstantCountTriggerActivated.add(uid);
         this._executeInstantCountTrigger(trig, colorManager);
       }
