@@ -2,6 +2,8 @@
   if (typeof GameScene === "undefined") return;
   const proto = GameScene.prototype;
 
+  const PLATFORMER_CAM_LEAD = 75;
+  const PLATFORMER_CAM_RATE = 10;
   const isPlatformerLevel = () => String(window.settingsMap?.kA22 ?? "0") === "1";
 
   proto._isPlatformerActive = function () {
@@ -9,7 +11,7 @@
   };
 
   proto._resetPlatformer = function () {
-    this._plat = { vx: 0, fricRamp: 0, facingLeft: false, lastDir: 0, airTurnTime: -1, time: 0, leftAt: 0, rightAt: 0, leftWas: false, rightWas: false };
+    this._plat = { camX: NaN, vx: 0, fricRamp: 0, facingLeft: false, lastDir: 0, airTurnTime: -1, time: 0, leftAt: 0, rightAt: 0, leftWas: false, rightWas: false };
     if (this._player) this._player._platformerFacingLeft = false;
   };
 
@@ -85,6 +87,16 @@
     else if (dir > 0) plat.facingLeft = false;
     if (this._player) this._player._platformerFacingLeft = plat.facingLeft;
     return v * 2 * dt;
+  };
+
+  proto._platformerCameraX = function (lockedX, dtFrames) {
+    const plat = this._plat || (this._resetPlatformer(), this._plat);
+    const lead = plat.facingLeft ? -PLATFORMER_CAM_LEAD : PLATFORMER_CAM_LEAD;
+    const target = lockedX + centerX - screenWidth / 2 + lead;
+    if (!Number.isFinite(plat.camX)) plat.camX = target;
+    const a = Math.min(1, Math.max(0, dtFrames) / PLATFORMER_CAM_RATE);
+    plat.camX += (target - plat.camX) * a;
+    return plat.camX;
   };
 
   proto._applyPlatformerWallPush = function (player) {

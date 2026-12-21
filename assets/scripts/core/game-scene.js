@@ -3717,8 +3717,9 @@ class GameScene extends UIScene {
     this._state.ignorePortals = false;
     this._state2.ignorePortals = false;
     if (!this._endCameraOverride) {
-      const cameraOffsetX = this._playerWorldX - centerX + (this._level.cameraOffsetX || 0) + (this._level.gameplayOffsetX || 0);
-      if (this._level.endXPos > 0) {
+      let cameraOffsetX = this._playerWorldX - centerX + (this._level.cameraOffsetX || 0) + (this._level.gameplayOffsetX || 0);
+      if (_platformerOn) cameraOffsetX = this._platformerCameraX(cameraOffsetX, quantizedDelta);
+      if (this._level.endXPos > 0 && !_platformerOn) {
         const maxCameraX = this._level.endXPos - screenWidth;
         if (cameraOffsetX >= maxCameraX - 200) {
           this._endCameraOverride = true;
