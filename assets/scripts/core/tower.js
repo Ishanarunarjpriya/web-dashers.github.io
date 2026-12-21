@@ -43,11 +43,29 @@
     }
   };
 
-  proto._openTowerScreen = function (inside = false) {
+  proto._openTowerFromSelect = function () {
+    if (this._towerBusy || this._towerObjs) return;
+    this._towerBusy = true;
+    const black = this.add.rectangle(screenWidth / 2, screenHeight / 2, screenWidth, screenHeight, 0x000000).setScrollFactor(0).setDepth(1200).setAlpha(0).setInteractive();
+    this.tweens.add({
+      targets: black, alpha: 1, duration: 250, onComplete: () => {
+        this._closeLevelSelect(true);
+        this._openTowerScreen(false, () => {
+          this.tweens.add({ targets: black, alpha: 0, duration: 250, onComplete: () => black.destroy() });
+        });
+      }
+    });
+  };
+
+  proto._openTowerScreen = function (inside = false, onBuilt = null) {
     if (this._towerObjs) return;
     this._towerObjs = [];
     const build = () => {
-      if (!inside) return this._buildTowerOutside();
+      if (!inside) {
+        this._buildTowerOutside();
+        onBuilt?.();
+        return;
+      }
       this._playTowerMusic();
       this._buildTowerInside(false);
     };
@@ -58,6 +76,7 @@
     if (!this.cache.audio.exists("door01")) loads.push(() => this.load.audio("door01", "assets/sound/sfx/door01.ogg"));
     if (!this.cache.audio.exists("door02")) loads.push(() => this.load.audio("door02", "assets/sound/sfx/door02.ogg"));
     if (!loads.length) return build();
+    this._towerAdd(this.add.rectangle(screenWidth / 2, screenHeight / 2, screenWidth, screenHeight, 0x000000).setInteractive(), 299);
     for (const l of loads) l();
     this.load.once("complete", build);
     this.load.start();
@@ -91,6 +110,7 @@
     const m = this._towerMusic;
     if (!m) return;
     this._towerMusic = null;
+    this.tweens.killTweensOf(m);
     if (!fadeMs) {
       m.stop();
       m.destroy();
@@ -208,7 +228,7 @@
     this._towerBackButton(310, () => this._leaveTowerToSelect());
     const door = this._towerAdd(this.add.zone(W / 2, H / 2 + 150, 120, 132).setInteractive({ useHandCursor: true }), 309);
     door.on("pointerup", () => this._enterTower(tower, shines));
-    this._towerEscHandler = () => this._leaveTowerToSelect();
+    this._towerEscHandler = (event) => { if (!event?.repeat) this._leaveTowerToSelect(); };
     this.input.keyboard?.on("keydown-ESC", this._towerEscHandler);
   };
 
@@ -279,7 +299,7 @@
     this.tweens.add({ targets: vaultBtn, alpha: 200 / 255, delay: 500, duration: 2000 });
     this._makeBouncyButton(vaultBtn, 1, () => this._towerToast("Locked"));
     if (this._towerEscHandler) this.input.keyboard?.off("keydown-ESC", this._towerEscHandler);
-    this._towerEscHandler = () => this._towerFadeTo(() => this._buildTowerOutside());
+    this._towerEscHandler = (event) => { if (!event?.repeat) this._towerFadeTo(() => this._buildTowerOutside()); };
     this.input.keyboard?.on("keydown-ESC", this._towerEscHandler);
   };
 
@@ -321,6 +341,7 @@
       this._stopTowerMusic();
       this._audio.startMenuMusic();
       window._levelSelectTowerReturn = true;
+      this._menuOpeningFromBlack = true;
       this._openLevelSelect();
     });
   };

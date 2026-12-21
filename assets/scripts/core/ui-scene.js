@@ -4483,8 +4483,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  this.tweens.killTweensOf(cardBounceContainer, "scale");
  cardBounceContainer.setScale(1);
  this._audio.playEffect("playSound_01", { volume: 1 });
- this._closeLevelSelect(true);
- this._openTowerScreen();
+ this._openTowerFromSelect();
  return;
  }
  if (isComingSoonPage()) {

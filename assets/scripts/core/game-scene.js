@@ -703,7 +703,8 @@ class GameScene extends UIScene {
 
     this._createHUDElements();
     this._escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
-    this._escKey.on("down", () => {
+    this._escKey.on("down", (_key, event) => {
+      if (event?.repeat) return;
       if (this._closeTopOverlay()) return;
       if (this._paused) {
         this._audio.playEffect("quitSound_01");
