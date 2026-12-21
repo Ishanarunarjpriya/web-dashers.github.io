@@ -3233,7 +3233,7 @@ class GameScene extends UIScene {
       this._state._orbActivationConsumedForPress = false;
     }
     this._level.updateEndPortalY(this._cameraY, this._state.isFlying || this._state.isWave || this._state.isUfo || this._state.isSwing || this._state.isSpider);
-    if (!this._levelWon && !this._state.isDead && this._level.endXPos > 0) {
+    if (!this._levelWon && !this._state.isDead && this._level.endXPos > 0 && !this._isPlatformerActive?.()) {
       const _0x448396 = 600;
       if (this._playerWorldX >= this._level.endXPos - _0x448396) {
         this._levelWon = true;
@@ -3246,12 +3246,15 @@ class GameScene extends UIScene {
       this._endPortalGameY = this._level._endPortalGameY || 240;
       if (this._level.endTriggered.instant) {
         this._levelComplete();
+      } else if (this._isPlatformerActive?.()) {
+        this._startPlatformerEnd(this._level.endTriggered);
       } else {
         this._player.playEndAnimation(this._playerWorldX + 200, () => this._levelComplete(), this._endPortalGameY);
       }
     }
     if (this._levelWon) {
       this._deltaBuffer = 0;
+      if (this._platEnd) this._stepPlatformerEnd(deltaTime / 1000);
       if (this._endCamTween) {
         const visMaxSection = this._endCamTween;
         this._cameraX = visMaxSection.fromX + (visMaxSection.toX - visMaxSection.fromX) * visMaxSection.p;

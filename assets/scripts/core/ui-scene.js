@@ -7962,7 +7962,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     });
   }
   _showCompleteEffect() {
-    this.sound.play("endStart_02", {
+    if (!this._level?.endTriggered?.noSFX) this.sound.play("endStart_02", {
       volume: 0.8 * this._sfxVolume
     });
     (function (_0x3f5321, _0x8f5267, _0x2f1e2d, _0x4b5e5b) {

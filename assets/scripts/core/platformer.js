@@ -12,6 +12,7 @@
   };
 
   proto._resetPlatformer = function () {
+    this._platEnd = null;
     this._plat = { camX: NaN, vx: 0, fricRamp: 0, facingLeft: false, lastDir: 0, airTurnTime: -1, time: 0, leftAt: 0, rightAt: 0, leftWas: false, rightWas: false };
     if (this._player) this._player._platformerFacingLeft = false;
   };
@@ -97,6 +98,40 @@
     const a = 1 - Math.pow(1 - PLATFORMER_CAM_EASE, Math.max(0, dtFrames));
     plat.camX += (target - plat.camX) * a;
     return plat.camX;
+  };
+
+  proto._platformerEndTarget = function (trig) {
+    const level = this._level;
+    const sprites = [...new Set(level?._groupSprites?.[trig.centerGroup] || [])].filter(s => s && s.active);
+    if (trig.centerGroup > 0 && sprites.length) {
+      let x = 0, y = 0;
+      for (const s of sprites) { x += s.x; y += s.y; }
+      return { x: x / sprites.length, y: T - y / sprites.length };
+    }
+    return { x: trig.x, y: trig.y };
+  };
+
+  proto._startPlatformerEnd = function (trig) {
+    const E = this._platformerEndTarget(trig);
+    const S = { x: this._playerWorldX, y: this._state.y };
+    this._platEnd = { t: 0, S, E, M: { x: S.x + (E.x - S.x) * 0.5, y: S.y + (E.y - S.y) * 0.5 }, rot0: this._player._rotation || 0 };
+    this._player._particleEmitter?.stop();
+  };
+
+  proto._stepPlatformerEnd = function (dt) {
+    const e = this._platEnd;
+    e.t = Math.min(1, e.t + Math.max(0, dt));
+    const k = Math.pow(e.t, 1.8);
+    const u = 1 - k;
+    const bez = (a, b, c, d) => u * u * u * a + 3 * u * u * k * b + 3 * u * k * k * c + k * k * k * d;
+    this._playerWorldX = bez(e.S.x, e.S.x, e.M.x, e.E.x);
+    this._state.y = bez(e.S.y, e.S.y, e.M.y, e.E.y);
+    this._player._rotation = e.rot0 + Math.PI * 2 * k;
+    this._player.syncSprites(this._cameraX, this._cameraY, dt, this._getMirrorXOffset(this._playerWorldX - this._cameraX));
+    if (e.t >= 1) {
+      this._platEnd = null;
+      this._levelComplete();
+    }
   };
 
   proto._applyPlatformerWallPush = function (player) {
