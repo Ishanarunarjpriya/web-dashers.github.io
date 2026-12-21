@@ -431,9 +431,26 @@
     this._uiSaved = null;
   };
 
+  proto._registerCheckpointObject = function (levelObj) {
+    const raw = levelObj._raw || {};
+    const list = (this._checkpointObjs ||= []);
+    if (list.some(c => c.src === levelObj)) return;
+    list.push({
+      src: levelObj,
+      x: levelObj.x * 2,
+      y: levelObj.y * 2,
+      spawnGroup: rawInt(raw, 51),
+      targetGroup: rawInt(raw, 71),
+      respawnGroup: rawInt(raw, 448),
+      usePlayerPos: rawBool(raw, 138),
+      active: false
+    });
+  };
+
   proto._initGenericTriggers = function () {
     this._genericTriggers = [];
     this._keyframes = [];
+    this._checkpointObjs = [];
     this._cameraGuides = new Map();
     this._groupScales = {};
     this._scaledSprites = new Set();
@@ -578,7 +595,7 @@
     const scene = this._scene;
     const state = blockId === 10000 ? scene?._state : (scene?._isDual ? scene._state2 : null);
     if (!state) return null;
-    return { x: Number(scene._playerWorldX) || 0, y: Number(state.y) || 0, half: typeof playerSize === "number" ? playerSize : 20 };
+    return { x: Number(scene._playerWorldX) || 0, y: Number(state.y) || 0, half: this._touchPlayerHalf() };
   };
 
   proto._collisionIdsTouch = function (idA, idB) {
@@ -642,16 +659,17 @@
     }
     const triggers = this._multiTouchLegacy;
     if (!triggers.length) return;
-    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    const halfHitbox = 30 + this._touchPlayerHalf();
     let sets = null;
     for (const trig of triggers) {
-      if (Math.abs(playerX - trig.x) > halfHitbox) {
+      if (Math.abs(playerX - trig.x) > halfHitbox + (trig.touchHalfW ?? 30) - 30) {
         sets = sets || this._getTouchActivatedSets();
         for (const set of sets) set.delete(trig.uid);
         continue;
       }
       const trigY = trig.y ?? 0;
-      const touching = Math.abs(playerY - trigY) <= halfHitbox || (player2Y !== null && player2Y !== undefined && Math.abs(player2Y - trigY) <= halfHitbox);
+      const reachY = halfHitbox + (trig.touchHalfH ?? 30) - 30;
+      const touching = Math.abs(playerY - trigY) <= reachY || (player2Y !== null && player2Y !== undefined && Math.abs(player2Y - trigY) <= reachY);
       if (touching) continue;
       sets = sets || this._getTouchActivatedSets();
       for (const set of sets) set.delete(trig.uid);
@@ -1123,10 +1141,11 @@
   };
 
   proto._checkGenericTouch = function (playerY, playerSlot, playerX, colorManager) {
-    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    const halfHitbox = 30 + this._touchPlayerHalf();
     for (const trig of this._touchGenericTriggers) {
       if (trig.spawnTriggered) continue;
-      const inside = Math.abs(playerX - trig.x) <= halfHitbox && Math.abs(playerY - trig.y) <= halfHitbox;
+      const pad = halfHitbox - 30;
+      const inside = Math.abs(playerX - trig.x) <= (trig.touchHalfW ?? 30) + pad && Math.abs(playerY - trig.y) <= (trig.touchHalfH ?? 30) + pad;
       const key = trig.uid * 2 + playerSlot;
       const wasInside = this._genericTouching.get(key) === true;
       if (inside === wasInside) continue;

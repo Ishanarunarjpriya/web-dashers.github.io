@@ -1,0 +1,213 @@
+{
+  "frames": {
+    "godray01_001.png": {
+      "frame": {
+        "x": 337,
+        "y": 546,
+        "w": 120,
+        "h": 120
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 120
+      },
+      "sourceSize": {
+        "w": 120,
+        "h": 120
+      }
+    },
+    "theTower_01_001.png": {
+      "frame": {
+        "x": 646,
+        "y": 1,
+        "w": 214,
+        "h": 610
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 6,
+        "y": 32,
+        "w": 214,
+        "h": 610
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 642
+      }
+    },
+    "towerBG_01_001.png": {
+      "frame": {
+        "x": 1,
+        "y": 1,
+        "w": 642,
+        "h": 542
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 642,
+        "h": 542
+      },
+      "sourceSize": {
+        "w": 642,
+        "h": 542
+      }
+    },
+    "towerDoor_locked_001.png": {
+      "frame": {
+        "x": 460,
+        "y": 546,
+        "w": 112,
+        "h": 106
+      },
+      "rotated": true,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 112,
+        "h": 106
+      },
+      "sourceSize": {
+        "w": 112,
+        "h": 106
+      }
+    },
+    "towerDoor_open_001.png": {
+      "frame": {
+        "x": 194,
+        "y": 546,
+        "w": 140,
+        "h": 106
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 140,
+        "h": 106
+      },
+      "sourceSize": {
+        "w": 166,
+        "h": 106
+      }
+    },
+    "towerDoor_unlocked_001.png": {
+      "frame": {
+        "x": 569,
+        "y": 614,
+        "w": 112,
+        "h": 106
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 112,
+        "h": 106
+      },
+      "sourceSize": {
+        "w": 112,
+        "h": 106
+      }
+    },
+    "towerLockedArrow_001.png": {
+      "frame": {
+        "x": 194,
+        "y": 655,
+        "w": 97,
+        "h": 70
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 2,
+        "y": 24,
+        "w": 97,
+        "h": 70
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      }
+    },
+    "towerShine.png": {
+      "frame": {
+        "x": 1,
+        "y": 546,
+        "w": 190,
+        "h": 190
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 5,
+        "y": 5,
+        "w": 190,
+        "h": 190
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 200
+      }
+    },
+    "towerTorchInner_001.png": {
+      "frame": {
+        "x": 569,
+        "y": 546,
+        "w": 53,
+        "h": 62
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 53,
+        "h": 62
+      },
+      "sourceSize": {
+        "w": 53,
+        "h": 62
+      }
+    },
+    "towerTorch_001.png": {
+      "frame": {
+        "x": 294,
+        "y": 655,
+        "w": 16,
+        "h": 31
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 31
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 31
+      }
+    }
+  },
+  "meta": {
+    "image": "TowerSheet.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 861,
+      "h": 737
+    },
+    "scale": "1"
+  }
+}

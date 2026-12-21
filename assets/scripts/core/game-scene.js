@@ -92,8 +92,8 @@ class PracticeMode {
     }
     return this.practiceMode;
   }
-  saveCheckpoint(playerState, playerWorldX, cameraX, scene) {
-    if (!this.practiceMode || playerState.isDead) return false;
+  saveCheckpoint(playerState, playerWorldX, cameraX, scene, fromObject = false) {
+    if ((!this.practiceMode && !fromObject) || playerState.isDead) return false;
     const checkpoint = {
       x: playerWorldX,
       y: playerState.y,
@@ -176,6 +176,7 @@ class PracticeMode {
       timestamp: Date.now()
     };
     this.checkpoints.push(checkpoint);
+    if (fromObject) return checkpoint;
     scene._level?.gameEvent?.(60);
     const checkpointSprite = scene.add.image(playerWorldX, b(playerState.y), "GJ_GameSheet02", "checkpoint_01_001.png")
       .setOrigin(0.5, 0.5)
@@ -603,10 +604,11 @@ class GameScene extends UIScene {
       return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
     };
 
-    const _bgGdId = _resolveGdArtId("kA6", parseInt(window._backgroundId || "01", 10) || 1);
+    const _onMenu = !this.game.registry.get("autoStartGame");
+    const _bgGdId = _onMenu ? 1 : _resolveGdArtId("kA6", parseInt(window._backgroundId || "01", 10) || 1);
     window._backgroundId = String(_bgGdId).padStart(2, "0");
 
-    const _groundRaw = window.settingsMap?.["kA7"] ?? ((parseInt(window._groundId || "00", 10) || 0) + 1);
+    const _groundRaw = _onMenu ? 1 : window.settingsMap?.["kA7"] ?? ((parseInt(window._groundId || "00", 10) || 0) + 1);
     window._groundId = getGroundTextureId(_groundRaw);
 
     const _bgId = window._backgroundId;
@@ -701,12 +703,13 @@ class GameScene extends UIScene {
 
     this._createHUDElements();
     this._escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
-    this._escKey.on("down", () => {
+    this._escKey.on("down", (_key, event) => {
+      if (event?.repeat) return;
       if (this._closeTopOverlay()) return;
       if (this._paused) {
         this._audio.playEffect("quitSound_01");
  this._queueGameplayLevelViewReturn();
- if (this._isMainLevelForCoinDisplay() || window.currentlevel?.[2] === "level_67") {
+ if (this._isMainLevelForCoinDisplay() || window.isTowerLevelId?.(window.currentlevel?.[2]) || window.currentlevel?.[2] === "level_67") {
           window._mainLevelReturnToSelect = true;
         }
         this.game.registry.remove("autoStartGame");
@@ -915,7 +918,9 @@ class GameScene extends UIScene {
       this._openPlayMenu(backTarget);
     } else if (window._mainLevelReturnToSelect) {
       window._mainLevelReturnToSelect = false;
- if (window.currentlevel && window.currentlevel[2] === "level_67") {
+ if (window.isTowerLevelId?.(window.currentlevel?.[2])) {
+ this._openTowerScreen(true);
+ } else if (window.currentlevel && window.currentlevel[2] === "level_67") {
  const _firstLevel = (window.allLevels || []).find(l => l && l[2] !== "level_67" && l[2] !== "level_22");
  if (_firstLevel) window.currentlevel = [..._firstLevel];
  this._openSecretVault();
@@ -1246,7 +1251,7 @@ class GameScene extends UIScene {
  _loadKeybinds() {
  const defaults = {
  jump: ["Space", "KeyG", "KeyL", "KeyW"],
- jump2: ["ArrowUp", "KeyH"],
+ jump2: ["ArrowUp"],
  pause: [],
  restart: ["KeyR"],
  noclip: ["KeyN"],
@@ -1688,6 +1693,7 @@ class GameScene extends UIScene {
     fileInput.click();
   }
   _resetGameplayState() {
+    this._resetPlatformer?.();
     this._cameraX = -centerX;
     this._cameraY = 0;
     this._cameraXRef._v = -centerX;
@@ -3071,7 +3077,7 @@ class GameScene extends UIScene {
     if (this._menuActive) {
       const _anyOverlayOpen = this._iconOverlay || this._creatorOverlay || this._searchOverlay ||
         this._onlineLevelsOverlay || this._settingsLayerOverlay || this._settingsPopup ||
-        this._infoPopup || this._newgroundsPopup || this._newsPopup || this._dailyLevelPopup || this._weeklyLevelPopup || this._eventLevelPopup || this._statsLayerOverlay || this._updateLogPopup;
+        this._infoPopup || this._newgroundsPopup || this._newsPopup || this._dailyLevelPopup || this._weeklyLevelPopup || this._eventLevelPopup || this._statsLayerOverlay || this._updateLogPopup || this._towerObjs;
       if (!_anyOverlayOpen && window.kbIsDown("jump") && !this._spaceWasDown) {
         if (this._creatorMenuOpen) return;
         this._spaceWasDown = true;
@@ -3202,7 +3208,7 @@ class GameScene extends UIScene {
     }
    if (!this._applyJumpInput) {
     this._applyJumpInput = () => {
-      const jumpHeld = window.kbIsDown("jump");
+      const jumpHeld = window.kbIsDown("jump") || window.kbIsDown("jump2");
       if (!this._updateLogPopup && jumpHeld && !this._spaceWasDown) {
         this._pushButton();
       } else if (!jumpHeld && this._spaceWasDown && !this.input.activePointer.isDown) {
@@ -3232,7 +3238,7 @@ class GameScene extends UIScene {
       this._state._orbActivationConsumedForPress = false;
     }
     this._level.updateEndPortalY(this._cameraY, this._state.isFlying || this._state.isWave || this._state.isUfo || this._state.isSwing || this._state.isSpider);
-    if (!this._levelWon && !this._state.isDead && this._level.endXPos > 0) {
+    if (!this._levelWon && !this._state.isDead && this._level.endXPos > 0 && !this._isPlatformerActive?.()) {
       const _0x448396 = 600;
       if (this._playerWorldX >= this._level.endXPos - _0x448396) {
         this._levelWon = true;
@@ -3245,12 +3251,15 @@ class GameScene extends UIScene {
       this._endPortalGameY = this._level._endPortalGameY || 240;
       if (this._level.endTriggered.instant) {
         this._levelComplete();
+      } else if (this._isPlatformerActive?.()) {
+        this._startPlatformerEnd(this._level.endTriggered);
       } else {
         this._player.playEndAnimation(this._playerWorldX + 200, () => this._levelComplete(), this._endPortalGameY);
       }
     }
     if (this._levelWon) {
       this._deltaBuffer = 0;
+      if (this._platEnd) this._stepPlatformerEnd(deltaTime / 1000);
       if (this._endCamTween) {
         const visMaxSection = this._endCamTween;
         this._cameraX = visMaxSection.fromX + (visMaxSection.toX - visMaxSection.fromX) * visMaxSection.p;
@@ -3345,7 +3354,7 @@ class GameScene extends UIScene {
       this._deathTimer += deltaTime;
       let _0x237728 = ((this._level.respawnTime ?? 1) * 1000 + (this._hadNewBest ? 400 : 0)) * (window.respawnDelay !== undefined ? window.respawnDelay : 1.0);
       if (this._deathTimer > _0x237728) {
-        if (this._practicedMode.practiceMode) {
+        if (this._practicedMode.practiceMode || this._hasObjectCheckpoint?.()) {
           this._respawnFromCheckpoint();
         } else {
           this._restartLevel();
@@ -3417,6 +3426,7 @@ class GameScene extends UIScene {
     let horizontalDelta = subStepDelta * playerSpeed * d * triggerDirection;
     const initialY = this._state.y;
     const initialY2 = this._state2.y;
+    const _platformerOn = !!this._isPlatformerActive?.();
     for (let i = 0; i < subSteps; i++) {
       const sidewaysStep = !!this._level?.gameplaySideways && !this._isDual;
       if (sidewaysStep) {
@@ -3441,8 +3451,12 @@ class GameScene extends UIScene {
       const _primarySharedBefore = this._getDualSharedSignature(this._state);
       this._player.updateJump(verticalDelta);
       this._state.y += this._state.yVelocity * verticalDelta;
+      if (_platformerOn) horizontalDelta = this._stepPlatformer(subStepDelta, playerSpeed, this._state);
       this._playerWorldX += horizontalDelta;
+      this._player._platformerMode = _platformerOn;
       this._player.checkCollisions(this._playerWorldX - centerX);
+      if (_platformerOn) this._applyPlatformerWallPush(this._player);
+      if (this._level._checkpointObjs?.length) this._checkObjectCheckpoints();
       const _primaryGravityChanged = this._isDual && !!this._state.gravityFlipped !== _primaryGravityBefore;
       const _waveGravitySync = _primaryGravityChanged && this._state.isWave && this._state2.isWave;
       let _primaryGravitySynced = false;
@@ -3712,8 +3726,9 @@ class GameScene extends UIScene {
     this._state.ignorePortals = false;
     this._state2.ignorePortals = false;
     if (!this._endCameraOverride) {
-      const cameraOffsetX = this._playerWorldX - centerX + (this._level.cameraOffsetX || 0) + (this._level.gameplayOffsetX || 0);
-      if (this._level.endXPos > 0) {
+      let cameraOffsetX = this._playerWorldX - centerX + (this._level.cameraOffsetX || 0) + (this._level.gameplayOffsetX || 0);
+      if (_platformerOn) cameraOffsetX = this._platformerCameraX(cameraOffsetX, quantizedDelta);
+      if (this._level.endXPos > 0 && !_platformerOn) {
         const maxCameraX = this._level.endXPos - screenWidth;
         if (cameraOffsetX >= maxCameraX - 200) {
           this._endCameraOverride = true;

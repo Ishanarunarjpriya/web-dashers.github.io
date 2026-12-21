@@ -136,8 +136,8 @@
     let d;
     if (effect.mode === 2 || effect.mode === 1) {
       const along = effect.mode === 1 ? x - center.x : y - center.y;
-      d = (along + 2 * p[221] * objectRandom(spr, 1)) ;
-      d *= d >= 0 ? p[263] : p[264];
+      d = along + 2 * p[221] * objectRandom(spr, 1);
+      d = Math.abs(d) * (d >= 0 ? p[263] : p[264]);
     } else {
       const cx = center.x + 2 * p[221] * objectRandom(spr, 1);
       const cy = center.y + 2 * p[253] * objectRandom(spr, 2);
@@ -401,7 +401,8 @@
         const v = this._areaValue(effect, x, y, center, obj);
         if (effect.type === 3) {
           const s = stateFor(isCollider, obj);
-          s.alpha = p[286] + v * (p[275] - p[286]);
+          const a = p[286] + v * (p[275] - p[286]);
+          s.alpha = s.alpha === null ? a : s.alpha * a;
           return;
         }
         if (v >= 1) return;

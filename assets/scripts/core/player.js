@@ -2528,7 +2528,8 @@ class PlayerObject {
   syncSprites(cameraX, cameraY, _0x3afedf, mirrorOffset) {
     const result = this._syncSpritesInner(cameraX, cameraY, _0x3afedf, mirrorOffset);
     const level = this._scene?._level;
-    if (level?.direction < 0) this._reflectReversedSprites();
+    this._applyPlatformerSquash();
+    if ((level?.direction < 0) !== !!(this._platformerMode && this._platformerFacingLeft)) this._reflectReversedSprites();
     if (level?.gameplaySideways) this._reflectSidewaysSprites();
     return result;
   }
@@ -2547,6 +2548,94 @@ class PlayerObject {
       sprite.rotation = -sprite.rotation;
       sprite.scaleX = -sprite.scaleX;
     }
+  }
+  _isPlatformerMoving() {
+    const scene = this._scene;
+    const input = scene?._readPlatformerInput?.();
+    return !!(input?.left || input?.right || (scene?._plat && scene._plat.vx !== 0));
+  }
+  _animatePlatformerJump() {
+    const p = this.p;
+    if (this._isPlatformerMoving() || p.isFlying || p.isUfo || p.isWave || p.isSwing || p.isBall || p.isRobot || p.isSpider) return;
+    const a = Math.abs(Math.trunc(this._rotation * 180 / Math.PI)) % 360;
+    const side = (a >= 46 && a <= 134) || (a >= 226 && a <= 314);
+    const g = p.gravityScale > 0 ? p.gravityScale : 1;
+    const steps = side ? [[0.1 / g, 1.35, 0.8], [0.25 / g, 0.9, 1.1], [0.15 / g, 1, 1]] : [[0.1 / g, 0.8, 1.35], [0.25 / g, 1.1, 0.9], [0.15 / g, 1, 1]];
+    this._startPlatformerSquash(steps, false);
+  }
+  _startPlatformerSquash(steps, exiting) {
+    const cur = this._platSquash;
+    const sx = cur ? cur.sx : 1;
+    const sy = cur ? cur.sy : 1;
+    this._platSquash = { steps, i: 0, t: 0, fromX: sx, fromY: sy, sx, sy, exiting, last: performance.now() };
+  }
+  _applyPlatformerSquash() {
+    const s = this._platSquash;
+    if (!s) return;
+    if (!this._platformerMode || this.p.isDead) {
+      this._platSquash = null;
+      return;
+    }
+    if (!s.exiting && this._isPlatformerMoving()) {
+      this._startPlatformerSquash([[0.1, 1, 1]], true);
+      return this._applyPlatformerSquash();
+    }
+    const now = performance.now();
+    const warp = this._scene?._level?.timeWarp || 1;
+    s.t += Math.min(0.1, Math.max(0, (now - s.last) / 1000)) * warp;
+    s.last = now;
+    while (s.i < s.steps.length && s.t >= s.steps[s.i][0]) {
+      s.t -= s.steps[s.i][0];
+      s.fromX = s.steps[s.i][1];
+      s.fromY = s.steps[s.i][2];
+      s.i++;
+    }
+    if (s.i >= s.steps.length) {
+      this._platSquash = null;
+      return;
+    }
+    const [dur, tx, ty] = s.steps[s.i];
+    let k = dur > 0 ? s.t / dur : 1;
+    k = k < 0.5 ? 0.5 * Math.pow(k * 2, 2) : 1 - 0.5 * Math.pow((1 - k) * 2, 2);
+    s.sx = s.fromX + (tx - s.fromX) * k;
+    s.sy = s.fromY + (ty - s.fromY) * k;
+    const px = this._lastScreenX;
+    const py = this._lastScreenY;
+    for (const sprite of this._framedSprites()) {
+      if (!sprite || !sprite.visible) continue;
+      sprite.scaleX *= s.sx;
+      sprite.scaleY *= s.sy;
+      if (Number.isFinite(px) && Number.isFinite(py)) {
+        const dx = sprite.x - px, dy = sprite.y - py;
+        const c = Math.cos(sprite.rotation), si = Math.sin(sprite.rotation);
+        const lx = (dx * c + dy * si) * s.sx, ly = (-dx * si + dy * c) * s.sy;
+        sprite.x = px + lx * c - ly * si;
+        sprite.y = py + lx * si + ly * c;
+      }
+    }
+  }
+  _platformerSolidHit(gameObj, x, y, lastY, left, right, top, bottom, size, landBot, landTop) {
+    const flipped = !!this.p.gravityFlipped;
+    const eps = 0.5;
+    if (!(x + size > left && x - size < right && y + size > top + eps && y - size < bottom - eps)) return null;
+    const lands = flipped ? landTop : landBot;
+    if (lands) return null;
+    const flier = this.p.isFlying || this.p.isWave || this.p.isSwing || this.p.isUfo;
+    const headHit = flipped ? landBot : landTop;
+    if (headHit) {
+      if (flier) return null;
+      if (!flipped && this.p.yVelocity > 0) {
+        this.p.y = top - size;
+        this.p.yVelocity = 0;
+      } else if (flipped && this.p.yVelocity < 0) {
+        this.p.y = bottom + size;
+        this.p.yVelocity = 0;
+      }
+      return "skip";
+    }
+    const nx = x < (left + right) / 2 ? left - size : right + size;
+    this._platformerPushX = (this._platformerPushX || 0) + (nx - x);
+    return nx;
   }
   _reflectSidewaysSprites() {
     const px = this._lastScreenX;
@@ -4743,6 +4832,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
   }
   runRotateAction(direction = 1) {
     if (this.p.isSwing) return;
+    if (this._platformerMode && !this._isPlatformerMoving()) return;
     this.rotateActionActive = true;
     this.rotateActionTime = 0;
     this.rotateActionDuration = (this.p.isMini ? 1 / 3 : 0.39 / d) / (this.p.gravityScale > 0 ? this.p.gravityScale : 1);
@@ -5012,6 +5102,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       this.p.yVelocity = this._gdTrunc(this.flipMod() * this._gdSpeedConsts().yStart * (this.p.isMini ? 0.8 : 1));
       this._applySlopeJumpBoost();
       this.runRotateAction();
+      if (this._platformerMode) this._animatePlatformerJump();
       this._scene?._level?.gameEvent?.(12);
     } else if (this.p.isJumping) {
       this.p.yVelocity = this._gdTrunc(this.p.yVelocity - this._gdSpeedConsts().grav * _0x3d1c6f * this.flipMod());
@@ -5731,7 +5822,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     }
     const playerSize = this.p.isMini ? 18 : 30;
     const waveHitSize = this.p.isMini ? 6 : 9;
-    const pieceWidth = _0x2f5078 + centerX;
+    let pieceWidth = _0x2f5078 + centerX;
     const previousWorldX = Number.isFinite(this._lastCollisionWorldX) ? this._lastCollisionWorldX : pieceWidth;
     const playersY = this.p.y;
     const playersLastY = this.p.lastY;
@@ -6543,6 +6634,12 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
           } else {
             iscolliding = pieceWidth + _0x55559d > left && pieceWidth - _0x55559d < right && playersY + _0x55559d > top && playersY - _0x55559d < bottom;
           }
+          if (gameObj.passable) {
+            const _fromAbove = this.p.gravityFlipped
+              ? _0x135a9d <= top + 1 && this.p.yVelocity >= 0
+              : _0x869e42 >= bottom - 1 && this.p.yVelocity <= 0;
+            if (!_fromAbove) continue;
+          }
           if (this.p.isWave && !this._waveSlideActive) {
               if (!iscolliding) continue;
               if (window.noClip) {
@@ -6604,7 +6701,15 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             this._bonkHead(headY + (this.p.gravityFlipped ? _solidSize : -_solidSize));
             continue;
           }
-          if (iscolliding && !_safeOnSurface && !_slopeLeadIn) {
+          if (this._platformerMode && !_safeOnSurface && !_slopeLeadIn) {
+            const _pw = this._platformerSolidHit(gameObj, pieceWidth, playersY, playersLastY, left, right, top, bottom, _solidSize, _landBot, _landTop);
+            if (_pw === "skip") continue;
+            if (_pw !== null) {
+              pieceWidth = _pw;
+              continue;
+            }
+          }
+          if (iscolliding && !_safeOnSurface && !_slopeLeadIn && !this._platformerMode) {
             if (window.noClip) {
               this.p.diedThisFrame = true;
               continue;
@@ -6619,6 +6724,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             if (!this.p.gravityFlipped && _landBot && (this.p.yVelocity <= 0 || this.p.onGround)) {
               this.p.y = bottom + _solidSize;
               this.hitGround();
+              this._groundCol = gameObj;
               _0x30410f = true;
               this.p.collideBottom = bottom;
               if (!this.p.isFlying) {
@@ -6629,6 +6735,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             if (this.p.gravityFlipped && !this.p.isFlying && _landTop && (this.p.yVelocity >= 0 || this.p.onGround)) {
               this.p.y = top - _solidSize;
               this.hitGround();
+              this._groundCol = gameObj;
               _0x30410f = true;
               this.p.onCeiling = true;
               this.p.collideTop = top;
