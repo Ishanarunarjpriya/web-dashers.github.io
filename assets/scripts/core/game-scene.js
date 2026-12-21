@@ -916,7 +916,9 @@ class GameScene extends UIScene {
       this._openPlayMenu(backTarget);
     } else if (window._mainLevelReturnToSelect) {
       window._mainLevelReturnToSelect = false;
- if (window.currentlevel && window.currentlevel[2] === "level_67") {
+ if (window.isTowerLevelId?.(window.currentlevel?.[2])) {
+ this._openTowerScreen(true);
+ } else if (window.currentlevel && window.currentlevel[2] === "level_67") {
  const _firstLevel = (window.allLevels || []).find(l => l && l[2] !== "level_67" && l[2] !== "level_22");
  if (_firstLevel) window.currentlevel = [..._firstLevel];
  this._openSecretVault();
