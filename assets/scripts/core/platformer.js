@@ -239,7 +239,10 @@
   const isPlain = (v) => v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype && !("uid" in v);
   const cloneState = (v, depth = 0) => {
     if (!v || typeof v !== "object" || depth > 4) return v;
-    if (Array.isArray(v)) return v.map(e => cloneState(e, depth + 1));
+    if (Array.isArray(v)) {
+      if (depth > 0 && v.some(e => e && typeof e === "object" && "uid" in e)) return v;
+      return v.map(e => cloneState(e, depth + 1));
+    }
     if (v instanceof Map) return new Map([...v].map(([k, e]) => [k, cloneState(e, depth + 1)]));
     if (v instanceof Set) return new Set(v);
     if (!isPlain(v)) return v;
