@@ -41,8 +41,11 @@
     let standing = false;
     if (col && state.onGround && Number.isFinite(col.x) && Number.isFinite(col.y)) {
       const half = state.isMini ? 18 : 30;
-      const surface = state.gravityFlipped ? col.y - col.h / 2 - half : col.y + col.h / 2 + half;
-      standing = Math.abs(this._playerWorldX - col.x) <= col.w / 2 + half && Math.abs(state.y - surface) < 6;
+      const r = (Number(col.rotationDegrees) || 0) * Math.PI / 180;
+      const ex = Math.abs(col.w / 2 * Math.cos(r)) + Math.abs(col.h / 2 * Math.sin(r));
+      const ey = Math.abs(col.w / 2 * Math.sin(r)) + Math.abs(col.h / 2 * Math.cos(r));
+      const surface = state.gravityFlipped ? col.y - ey - half : col.y + ey + half;
+      standing = Math.abs(this._playerWorldX - col.x) <= ex + half && Math.abs(state.y - surface) < 12;
     }
     if (!standing) {
       plat.carryCol = null;
