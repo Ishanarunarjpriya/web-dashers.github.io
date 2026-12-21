@@ -140,7 +140,49 @@
     return !!this._practicedMode?.checkpoints?.some(c => c.fromObject);
   };
 
+  proto._checkpointSprites = function (cp) {
+    if (cp.sprites) return cp.sprites;
+    const out = [];
+    const sy = T - cp.y;
+    const visit = (list) => {
+      for (const o of list || []) {
+        if (o?.list) visit(o.list);
+        else if (o?.frame && /^checkpoint_/.test(o.frame.name) && Math.abs(o.x - cp.x) < 3 && Math.abs(o.y - sy) < 5) out.push(o);
+      }
+    };
+    visit(this._level.container?.list);
+    visit(this._level.additiveContainer?.list);
+    visit(this._level.topContainer?.list);
+    cp.sprites = out;
+    return out;
+  };
+
+  proto._applyCheckpointVisual = function (cp) {
+    const sprites = this._checkpointSprites(cp);
+    if (!sprites.length) return;
+    cp.shown = cp.active;
+    for (const s of sprites) {
+      const lit = /^checkpoint_01_/.test(s.frame.name);
+      s.setVisible(lit ? cp.active : !cp.active);
+    }
+    if (cp.active && !cp.shine) {
+      const base = sprites[0];
+      const shine = this.add.image(cp.x, T - cp.y, base.texture.key, "checkpoint_01_shine_001.png").setBlendMode(Phaser.BlendModes.ADD).setDepth(base.depth + 1);
+      base.parentContainer?.add(shine);
+      shine.setScale(0.5).setAlpha(0);
+      this.tweens.add({ targets: shine, alpha: 0.8, scale: 1, duration: 250, ease: "Quad.Out", onComplete: () => {
+        this.tweens.add({ targets: shine, alpha: 0.35, scale: 0.85, duration: 900, ease: "Quad.InOut", yoyo: true, repeat: -1 });
+      } });
+      cp.shine = shine;
+    } else if (!cp.active && cp.shine) {
+      this.tweens.killTweensOf(cp.shine);
+      cp.shine.destroy();
+      cp.shine = null;
+    }
+  };
+
   proto._checkObjectCheckpoints = function () {
+    for (const cp of this._level._checkpointObjs) if (cp.shown !== cp.active) this._applyCheckpointVisual(cp);
     if (this._state.isDead || this._levelWon) return;
     const px = this._playerWorldX;
     const py = this._state.y;
