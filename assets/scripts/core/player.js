@@ -6724,6 +6724,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             if (!this.p.gravityFlipped && _landBot && (this.p.yVelocity <= 0 || this.p.onGround)) {
               this.p.y = bottom + _solidSize;
               this.hitGround();
+              this._groundCol = gameObj;
               _0x30410f = true;
               this.p.collideBottom = bottom;
               if (!this.p.isFlying) {
@@ -6734,6 +6735,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             if (this.p.gravityFlipped && !this.p.isFlying && _landTop && (this.p.yVelocity >= 0 || this.p.onGround)) {
               this.p.y = top - _solidSize;
               this.hitGround();
+              this._groundCol = gameObj;
               _0x30410f = true;
               this.p.onCeiling = true;
               this.p.collideTop = top;
