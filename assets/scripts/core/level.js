@@ -4094,6 +4094,7 @@ window.LevelObject = class LevelObject {
   if (objectDef) {
     const registerCollider = col => {
       if (String(levelObj._raw?.[134] ?? "0") === "1") col.passable = true;
+      if (String(levelObj._raw?.[135] ?? "0") === "1" && col.type === solidType && !(Number(levelObj.rot) % 90)) col._flatHidden = true;
       col._baseX = col.x;
       col._baseY = col.y;
       col._baseRotationDegrees = col.rotationDegrees || 0;
@@ -5778,7 +5779,7 @@ window.LevelObject = class LevelObject {
       const rotData = rotations[gid];
       if (!rotData || rotData.totalRad === 0) continue;
       hasRotation = true;
-      if (!rotData.lockRotation) finalRotDeg += rotData.totalRad * 180 / Math.PI;
+      if (!rotData.lockRotation && !col._flatHidden) finalRotDeg += rotData.totalRad * 180 / Math.PI;
       if (rotData.centerGroupId > 0) {
         const { cx, cy } = this._getGroupCenter(rotData.centerGroupId);
         const collisionCy = this._screenYToCollisionY(cy);
