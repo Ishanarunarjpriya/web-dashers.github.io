@@ -4387,6 +4387,15 @@ window.LevelObject = class LevelObject {
       orbObj.multiActivate = String(levelObj._raw?.[99] ?? levelObj._raw?.["99"] ?? "") === "1";
       orbObj.orbRotation = levelObj.rot || 0;
       orbObj._dashHoldTicks = 0;
+      if (levelObj.id === 1704 || levelObj.id === 1751) {
+        const raw = levelObj._raw || {};
+        orbObj.dash = {
+          angle: ((levelObj.rot || 0) + (levelObj.flipX ? 180 : 0)) * Math.PI / 180,
+          speed: Number(raw[586] ?? 1),
+          endBoost: Number(raw[588] ?? 0),
+          maxTime: Number(raw[590] ?? 0)
+        };
+      }
       if (levelObj.id === 3644) orbObj._raw = levelObj._raw || {};
       registerCollider(orbObj);
       this.objects.push(orbObj);

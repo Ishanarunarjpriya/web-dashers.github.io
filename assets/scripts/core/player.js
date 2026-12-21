@@ -966,6 +966,11 @@ class PlayerObject {
       const _slowT = Math.max(0, Math.min(1, (_oneSpeed - _activeSpeed) / Math.max(1e-6, _oneSpeed - _halfSpeed)));
       spiderAnimationSpeed = 1.75 - _slowT * 0.15;
     }
+    const idleKey = this._platformerIdleKey(this.p.onGround || this.p.onCeiling, this._spiderFrameGroups?.idle, this._spiderFrameGroups?.idle2, 0.065, 0.07, dt);
+    if (idleKey) {
+      this._spiderAnimTimer = 0;
+      return idleKey;
+    }
     this._spiderAnimTimer = (this._spiderAnimTimer || 0) + Math.max(0, dt || 0) * spiderAnimationSpeed;
     let group = null;
     if (!this.p.onGround && !this.p.onCeiling) {
@@ -1083,14 +1088,14 @@ class PlayerObject {
   }
   _frameDelta(dx, dy) {
     const level = this._scene?._level;
-    if (level?.direction < 0) dx = -dx;
+    if ((level?.direction < 0) !== this._platformerLeft()) dx = -dx;
     if (level?.gameplaySideways) return [-dy, -dx];
     return [dx, dy];
   }
   _frameAngleRange(min, max) {
     const level = this._scene?._level;
     let lo = min, hi = max;
-    if (level?.direction < 0) [lo, hi] = [180 - hi, 180 - lo];
+    if ((level?.direction < 0) !== this._platformerLeft()) [lo, hi] = [180 - hi, 180 - lo];
     if (level?.gameplaySideways) [lo, hi] = [270 - hi, 270 - lo];
     return { min: lo, max: hi };
   }
@@ -1352,6 +1357,11 @@ class PlayerObject {
     robotAnimationSpeed *= 1.2;
 
     const grounded = this.p.onGround || this.p.onCeiling;
+    const idleKey = this._platformerIdleKey(grounded, this._robotFrameGroups?.idle1, this._robotFrameGroups?.idle2, 0.06, 0.06, dt);
+    if (idleKey) {
+      this._robotAnimState = "idle";
+      return idleKey;
+    }
     const goingUp = this.p.gravityFlipped ? this.p.yVelocity < 0 : this.p.yVelocity > 0;
     const nextState = grounded ? "run" : (goingUp ? "jump" : "fall");
     if (this._robotAnimState !== nextState) {
@@ -2094,7 +2104,9 @@ class PlayerObject {
     this._streak._mini = this.p.isMini;
     const _0x119eb7 = this._scene._playerWorldX;
     const _0x519d38 = b(this.p.y);
-    const frameKey = (this._scene?._level?.direction < 0 ? 1 : 0) + (this._scene?._level?.gameplaySideways ? 2 : 0);
+    const facingLeft = this._platformerLeft();
+    const rx = facingLeft ? -1 : 1;
+    const frameKey = ((this._scene?._level?.direction < 0) !== facingLeft ? 1 : 0) + (this._scene?._level?.gameplaySideways ? 2 : 0);
     if (frameKey !== this._particleFrameKey) {
       this._particleFrameKey = frameKey;
       this._applyParticleFrame();
@@ -2102,7 +2114,7 @@ class PlayerObject {
     const [dustX, dustY] = this._frameDelta(-20, this.p.gravityFlipped ? (-26 + (this.p.isUfo ? -5 : 0)) : (26 + (this.p.isUfo ? 5 : 0)));
     this._particleEmitter.particleX = _0x119eb7 + dustX;
     this._particleEmitter.particleY = _0x519d38 + dustY;
-    const _0x4436ac = this.p.onGround && !this.p.isFlying && !this.p.isWave && !this.p.isSwing;
+    const _0x4436ac = this.p.onGround && !this.p.isFlying && !this.p.isWave && !this.p.isSwing && (!this._platformerMode || Math.abs(this._scene._plat?.vx || 0) > 2.5);
     if (_0x4436ac && !this._particleActive) {
       this._particleEmitter.start();
       this._particleActive = true;
@@ -2115,7 +2127,7 @@ class PlayerObject {
       const _0x26ec65 = Math.sin(this._rotation);
       const _0x216018 = this.p.isWave || this.p.isUfo ? 0 : ((this.p.isFlying && this.p.isMini && this.p.gravityFlipped) ? -24 * 0.6 : -24);
       const _0x2baeac = (this.p.isFlying && this.p.isMini && this.p.gravityFlipped) ? 10 + (-18 - 10) * 0.6 : (this.p.isWave ? 4 : (this.p.isUfo ? 5 : 18)) * (this.p.gravityFlipped ? -1 : 1);
-      const _0x75c380 = _0x119eb7 + _0x216018 * _0xe76a85 - _0x2baeac * _0x26ec65;
+      const _0x75c380 = _0x119eb7 + rx * (_0x216018 * _0xe76a85 - _0x2baeac * _0x26ec65);
       const _0x2b31d7 = _0x519d38 + _0x216018 * _0x26ec65 + _0x2baeac * _0xe76a85;
       const _0x5d66f4 = (Math.random() * 2 - 1) * 2 * 2;
       this._flyParticleEmitter.particleX = _0x75c380;
@@ -2155,7 +2167,7 @@ class PlayerObject {
       const oy = 10 + 8 * size * gravity;
       const rotation = this._rotation;
       this._streak.setPosition(
-        _0x119eb7 + ox * Math.cos(rotation) - oy * Math.sin(rotation),
+        _0x119eb7 + rx * (ox * Math.cos(rotation) - oy * Math.sin(rotation)),
         _0x519d38 + ox * Math.sin(rotation) + oy * Math.cos(rotation) - (this.p.gravityFlipped ? 20 * size : 0)
       );
     } else if (this.p.isSwing) {
@@ -2167,7 +2179,7 @@ class PlayerObject {
       const rotation = this._rotation;
 
       this._streak.setPosition(
-        _0x119eb7 - offset * Math.sin(rotation),
+        _0x119eb7 - rx * offset * Math.sin(rotation),
         _0x519d38 + offset * Math.cos(rotation)
       );
     } else if (!flight) {
@@ -2196,16 +2208,17 @@ class PlayerObject {
     const _0x2e5643 = _0xc43238 + this._scene._getMirrorXOffset(_0x119eb7 - _0xc43238);
     this._shipDragEmitter.x = _0x2e5643;
     this._shipDragEmitter.particleY = this.p.gravityFlipped ? b(this.p.y) + _0x52b718 + 10 : b(this.p.y) + _0x52b718 + 30;
-    this._shipDragEmitter.setAngle(this.p.mirrored ? {
+    const dragLeft = this.p.mirrored !== facingLeft;
+    this._shipDragEmitter.setAngle(dragLeft ? {
       min: 245,
       max: 335
     } : {
       min: 205,
       max: 295
     });
-    this._shipDragEmitter.gravityX = this.p.mirrored ? 700 : -700;
+    this._shipDragEmitter.gravityX = dragLeft ? 700 : -700;
     this._shipDragEmitter.setScale(1, 1);
-    const _0x2ac9d0 = this.p.isFlying && this.p.onGround && (this.p.gravityFlipped ? this.p.onCeiling : !this.p.onCeiling);
+    const _0x2ac9d0 = this.p.isFlying && this.p.onGround && (this.p.gravityFlipped ? this.p.onCeiling : !this.p.onCeiling) && (!this._platformerMode || this._hasPlatformerInput());
     if (_0x2ac9d0 && !this._shipDragActive) {
       this._shipDragEmitter.start();
       this._shipDragActive = true;
@@ -2622,6 +2635,7 @@ class PlayerObject {
     if (lands) return null;
     const flier = this.p.isFlying || this.p.isWave || this.p.isSwing || this.p.isUfo;
     const headHit = flipped ? landBot : landTop;
+    if (!headHit && Math.min(y + size, bottom) - Math.max(y - size, top) <= 10) return "skip";
     if (headHit) {
       if (flier) return null;
       if (!flipped && this.p.yVelocity > 0) {
@@ -2680,12 +2694,13 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       const _0x562424 = playerOffset * sinRotation * mirrored;
       const _0x3011c9 = -playerOffset * cosRotation;
       const _ufoMode = this.p.isUfo && !this.p.isFlying;
+      this._syncJetpack();
       if (this.p.isFlying) {
         for (const layer of this._shipLayers) {
           if (layer) {
             const _miniS = this.p.isMini ? 0.6 : 1;
-            layer.sprite.x = _0x7f0705 + shipXOffset;
-            layer.sprite.y = _0x1a433c + shipYOffset + (this.p.gravityFlipped ? (-20 * _miniS) : 0)
+            layer.sprite.x = this.p.isJetpack ? _0x7f0705 : _0x7f0705 + shipXOffset;
+            layer.sprite.y = this.p.isJetpack ? _0x1a433c : _0x1a433c + shipYOffset + (this.p.gravityFlipped ? (-20 * _miniS) : 0);
             layer.sprite.rotation = this.p.mirrored ? -playerRotation : playerRotation;
             layer.sprite.scaleY = this.p.gravityFlipped ? -_miniS : _miniS;
             layer.sprite.scaleX = this.p.mirrored ? -_miniS : _miniS;
@@ -2723,7 +2738,12 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       for (const playerLayerItem of this._playerLayers) {
         if (playerLayerItem) {
           const _miniS = this.p.isMini ? 0.6 : 1;
-          if (this.p.isFlying) {
+          if (this.p.isJetpack) {
+            const jetX = 12 * _miniS;
+            const jetY = (this.p.gravityFlipped ? 8 : -8) * _miniS;
+            playerLayerItem.sprite.x = _0x7f0705 + (jetX * cosRotation - jetY * sinRotation) * mirrored;
+            playerLayerItem.sprite.y = _0x1a433c + jetX * sinRotation + jetY * cosRotation;
+          } else if (this.p.isFlying) {
             const cubeSide = this.p.gravityFlipped ? -1 : 1;
             playerLayerItem.sprite.x = _0x7f0705 + shipXOffset + cubeSide * 20 * _miniS * sinRotation * mirrored;
             playerLayerItem.sprite.y = _0x1a433c + shipYOffset + (this.p.gravityFlipped ? (-20 * _miniS) : 0) - cubeSide * 20 * _miniS * cosRotation;
@@ -2732,7 +2752,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             playerLayerItem.sprite.y = _0x1a433c + _0x3011c9;
           }
           playerLayerItem.sprite.rotation = this.p.mirrored ? -playerRotation : playerRotation;
-          const _shipCubeS = _miniS * 0.55;
+          const _shipCubeS = _miniS * (this.p.isJetpack ? 0.6 : 0.55);
           playerLayerItem.sprite.scaleY = this.p.gravityFlipped ? -_shipCubeS : _shipCubeS;
           playerLayerItem.sprite.scaleX = this.p.mirrored ? -_shipCubeS : _shipCubeS;
         }
@@ -2749,6 +2769,8 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
           _ufoLast.x = _ufoX;
           _ufoLast.y = this.p.y;
         }
+        const _platUfo = !!this._platformerMode;
+        if (_platUfo && (this.p.onGround || Math.abs(this._scene?._plat?.vx || 0) <= 0.5)) this._ufoTiltTarget = 0;
         const _ufotilt = this._ufoTiltTarget || 0;
         const targetuforotation = this.p.mirrored ? -_ufotilt : _ufotilt;
         if (!Number.isFinite(this._uforotation)) this._uforotation = targetuforotation;
@@ -2762,9 +2784,9 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
           const _ufoSlopeMix = Math.min(1, _ufoGdSpeed * 0.175 * _ufoFrames);
           this._uforotation += (_ufoSlopeTarget - this._uforotation) * _ufoSlopeMix;
         } else {
-          const rotationmix = 1 - Math.pow(0.85, Math.max(0, (_0x3afedf || 0) * 60));
+          const rotationmix = 1 - Math.pow(_platUfo ? 0.93 : 0.85, Math.max(0, (_0x3afedf || 0) * 60));
           this._uforotation += (targetuforotation - this._uforotation) * rotationmix;
-          this._uforotation = Math.max(-0.11, Math.min(3, this._uforotation));
+          if (!_platUfo) this._uforotation = Math.max(-0.11, Math.min(3, this._uforotation));
         }
         const uforotation = this._uforotation;
         const currentRotation = this.p.mirrored ? -playerRotation : playerRotation;
@@ -2880,8 +2902,12 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       const _miniS = this.p.isMini ? 0.6 : 1;
       this._dashAnimationSprite.scaleY = this.p.gravityFlipped ? -_miniS : _miniS;
       this._dashAnimationSprite.scaleX = _miniS;
-      const _dashFwd = typeof playerSpeed === "number" ? playerSpeed : 11.540004;
+      const _dashFwd = this._platDash ? Math.abs(this._platDash.vx) * 2 / d : typeof playerSpeed === "number" ? playerSpeed : 11.540004;
       this._dashAnimationSprite.rotation = Math.atan2(-(this.p.dashYVelocity || 0), _dashFwd);
+      if (this._platformerLeft()) {
+        this._dashAnimationSprite.scaleX *= -1;
+        this._dashAnimationSprite.rotation *= -1;
+      }
     }
 
     if (!this._scene._slideIn){
@@ -3421,12 +3447,14 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       this.p.lastGroundY = this.p.y;
     }
     this.p.yVelocity = 0;
+    this._platLandTime = _dashSliding ? -1 : this._scene?._plat?.time;
     this.p.onGround = !_dashSliding;
     this.p.canJump = !_dashSliding;
     this.p.isJumping = false;
     this.p.queuedHold = false;
     if (this.p.isBall) {
-      if (_0x4a38a5) {
+      this._platBallSpin = 0;
+      if (_0x4a38a5 && !this._platformerMode) {
         this._rotation = Math.round(this._rotation / Math.PI) * Math.PI;
       }
       this.p.ballShouldRotate = true;
@@ -4844,6 +4872,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       && !this.p.isUfo && !this.p.isSpider && !this.p.isRobot && !this.p.isSwing;
   }
   updateDashRotation(dt) {
+    if (this._platformerMode && !this._isDashSpinning()) return;
     const spinSpeed = Math.PI * 4.0 * this.flipMod();
     this._rotation += spinSpeed * dt;
   }
@@ -4922,6 +4951,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     this._rotation = this.slerp2D(this._rotation, _0x183c2a, _0x17a9a6);
   }
   updateBallRoll(_0x1dd8af, onSurface, deltaFrames = 0) {
+    if (this._platformerMode) return this._rollPlatformerBall(deltaFrames);
     const wasOnSurface = this.p.ballWasOnSurface;
     this.p.ballWasOnSurface = onSurface;
     if (onSurface) {
@@ -4969,10 +4999,12 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     this._rotation += _0x1dd8af / (g / 2) * rollDir * speedFactor * bidenblast * miniRollScale * 1.08 * airRotationScale;
   }
   updateShipRotation(_0x217ad3) {
+    if (this._platformerMode && this.p.isFlying) return this._tiltJetpack(_0x217ad3);
     let _0x48f422 = -(this.p.y - this.p.lastY);
     const _oneSpeed = typeof SpeedPortal !== "undefined" ? SpeedPortal.ONE_TIMES : 11.540004;
     const _activeSpeed = Number.isFinite(playerSpeed) ? playerSpeed : _oneSpeed;
     let _0x58cb3a = _0x217ad3 * 10.3860036 * (_activeSpeed / _oneSpeed);
+    if (this._platformerMode) _0x58cb3a = Math.abs(this._scene?._plat?.vx || 0) * 2 * _0x217ad3;
     if (_0x58cb3a * _0x58cb3a + _0x48f422 * _0x48f422 >= _0x217ad3 * 0.6) {
       let _0x5e6a2b = Math.atan2(_0x48f422, _0x58cb3a);
       let _0x2371ed = 0.15;
@@ -5202,6 +5234,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       mult = this.p.gdAccel ? (up >= 0 ? 0.8 : -1) : -1;
       k = below ? 0.5 : 0.4;
     }
+    if (this._platformerMode && mult >= 0) k *= 0.8;
     const gravityScale = this.p.gravityScale > 0 ? this.p.gravityScale : 1;
     this.p.yVelocity = this._gdTrunc(this.p.yVelocity - flip * k * mult * p * gravityScale * dt / f23);
     if (hold) {
@@ -5325,7 +5358,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       }
     }
   _updateWaveJump(dt) {
-      const _waveVel = playerSpeed * (this.p.isMini ? 2 : 1);
+      const _waveVel = (this._platformerMode ? Math.abs(this._scene?._plat?.vx || 0) * 2 / d : playerSpeed) * (this.p.isMini ? 2 : 1);
       const isPushingUp = this.p.upKeyDown; 
       let _0x312a7f = (isPushingUp ? 1 : -1) * this.flipMod() * _waveVel;
 
@@ -6330,7 +6363,8 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
                 const _forwardAngle = Math.atan2(Math.sin(_dashRad), Math.abs(Math.cos(_dashRad)));
                 const _dashAngle = Math.max(-_maxDashAngle, Math.min(_maxDashAngle, _forwardAngle));
                 const _dashForward = Number.isFinite(Number(playerSpeed)) ? Number(playerSpeed) : 11.540004;
-                const _dashVelY = -Math.tan(_dashAngle) * _dashForward;
+                const _platDash = this._startPlatformerDash(gameObj.dash);
+                const _dashVelY = _platDash ? _platDash.vy : -Math.tan(_dashAngle) * _dashForward;
                 if (_orbId === 1751) {
                   this.flipGravity(!this.p.gravityFlipped);
                   this._syncOtherDualGravityForBlueBoost();
@@ -6372,6 +6406,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
                 this.flipGravity(!this.p.gravityFlipped);
                 this._syncOtherDualGravityForBlueBoost();
                 this.updateballrotation(true, 0.3);
+                this._spinPlatformerBall();
                 _boostedThisStep = true;
                 this._iconEffectBoostTrail = true;
               } else if (_orbId === 444 || _orbId === 3004) {
@@ -6467,6 +6502,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
                 }
                 if (this.p.isBall) {
                   this.updateballrotation(true, 0.3);
+                  this._spinPlatformerBall();
                 }
                 this._markActivatedOrbSprites(gameObj);
               }
@@ -6840,6 +6876,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       if (bestSlopeCandidate.collideBottom !== null) this.p.collideBottom = bestSlopeCandidate.collideBottom;
       if (bestSlopeCandidate.collideTop !== null) this.p.collideTop = bestSlopeCandidate.collideTop;
       this._onSlopeAngle = -this._foldSlopeAngle(bestSlopeCandidate.slopeAngle);
+      if (this._platformerLeft()) this._onSlopeAngle = -this._onSlopeAngle;
       if (this.p.isWave) {
         this._rotation = this._onSlopeAngle;
       }

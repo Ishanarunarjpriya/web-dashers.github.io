@@ -16,7 +16,12 @@
     this._cpOrder = 0;
     for (const o of this._level?._checkpointObjs || []) o.active = false;
     this._plat = { camX: NaN, vx: 0, fricRamp: 0, facingLeft: false, lastDir: 0, airTurnTime: -1, time: 0, leftAt: 0, rightAt: 0, leftWas: false, rightWas: false };
-    if (this._player) this._player._platformerFacingLeft = false;
+    if (this._player) {
+      this._player._platformerFacingLeft = false;
+      this._player._platBallSpin = 0;
+      this._player._platDash = null;
+      this._player._platLandTime = -1;
+    }
   };
 
   proto._readPlatformerInput = function () {
@@ -80,6 +85,12 @@
     const dir = goLeft ? -1 : goRight ? 1 : 0;
     const max = maxSpeedWorld * d / 2;
     const onGround = !!state.onGround;
+    const player = this._player;
+    if (state.isDashing && player?._platDash) {
+      plat.vx = player._platDash.vx;
+      plat.fricRamp = 0;
+      return plat.vx * 2 * dt;
+    }
     const v0 = plat.vx;
     let v = v0;
     let applyFriction;
@@ -115,10 +126,17 @@
       if (Math.abs(v) < 0.01 || (v0 > 0 && v < 0) || (v0 < 0 && v > 0)) v = 0;
     }
     plat.vx = v;
-    if (dir < 0) plat.facingLeft = true;
-    else if (dir > 0) plat.facingLeft = false;
-    if (this._player) this._player._platformerFacingLeft = plat.facingLeft;
+    if (dir) this._facePlatformer(dir < 0);
+    if (dir && v !== 0) player?._spinPlatformerCube();
     return v * 2 * dt;
+  };
+
+  proto._facePlatformer = function (left) {
+    const turned = this._plat.facingLeft !== left;
+    this._plat.facingLeft = left;
+    if (!this._player) return;
+    this._player._platformerFacingLeft = left;
+    if (turned) this._player._turnPlatformer();
   };
 
   proto._platformerCameraX = function (lockedX, dtFrames) {
@@ -287,5 +305,156 @@
     player._platformerPushX = 0;
     this._playerWorldX += push;
     if (this._plat && ((push < 0 && this._plat.vx > 0) || (push > 0 && this._plat.vx < 0))) this._plat.vx = 0;
+  };
+
+  const playerProto = PlayerObject.prototype;
+  const isCube = (p) => !p.isFlying && !p.isBall && !p.isWave && !p.isUfo && !p.isSpider && !p.isRobot && !p.isSwing;
+
+  playerProto._platformerLeft = function () {
+    return !!(this._platformerMode && this._platformerFacingLeft);
+  };
+
+  playerProto._hasPlatformerInput = function () {
+    const input = this._scene?._readPlatformerInput?.();
+    return !!(input?.left || input?.right);
+  };
+
+  playerProto._turnPlatformer = function () {
+    const p = this.p;
+    if (p.isFlying || p.isUfo || p.isRobot || p.isSpider) return;
+    let half = 0;
+    if (isCube(p) && !this.rotateActionActive) {
+      const deg = Math.abs((this._rotation - (this._onSlopeAngle || 0)) * 180 / Math.PI) % 180;
+      if (deg >= 45 && deg <= 135) half = Math.PI;
+    }
+    this._rotation = half - this._rotation;
+    this.rotateActionStart = -(this.rotateActionStart || 0);
+    this.rotateActionTotal = -(this.rotateActionTotal || 0);
+    this._platBallSpin = -(this._platBallSpin || 0);
+  };
+
+  playerProto._spinPlatformerCube = function () {
+    const p = this.p;
+    if (!isCube(p) || p.onGround || p.isDashing || this.rotateActionActive || Math.abs(p.yVelocity) <= 2) return;
+    this.runRotateAction();
+  };
+
+  playerProto._rollPlatformerBall = function (dt) {
+    if (this.p.isDashing) return;
+    if (this._platBallSpin) {
+      this._rotation += this._platBallSpin * dt;
+      return;
+    }
+    const dir = this._platformerFacingLeft ? -1 : 1;
+    const slope = this._onSlopeAngle ? Math.max(0.1, Math.cos(this._onSlopeAngle)) : 1;
+    this._rotation += (this._scene?._plat?.vx || 0) * dt * 2.8 * Math.PI / 180 * dir * this.flipMod() / slope;
+  };
+
+  playerProto._spinPlatformerBall = function () {
+    if (!this._platformerMode || !this.p.isBall) return;
+    const factor = playerSpeed === SpeedPortal.HALF ? 1.2405638
+      : playerSpeed === SpeedPortal.TWO_TIMES ? 0.80424345
+      : playerSpeed === SpeedPortal.THREE_TIMES ? 0.6657693
+      : playerSpeed === SpeedPortal.FOUR_TIMES ? 0.5409375 : 1;
+    const gravity = this.p.gravityScale > 0 ? this.p.gravityScale : 1;
+    const degrees = -340 * this.flipMod() * gravity / ((this.p.isMini ? 0.8 : 1) * 0.8 * factor);
+    this._platBallSpin = degrees * Math.PI / 180 / 60;
+  };
+
+  playerProto._tiltJetpack = function (dt) {
+    let target = 0;
+    let rate = 0.06;
+    if (this._onSlopeAngle !== null && this._onSlopeAngle !== undefined) {
+      target = this._onSlopeAngle;
+      rate = 0.079;
+    } else if (this._hasPlatformerInput()) {
+      const flip = this.flipMod();
+      target = Math.PI / 6 * flip;
+      rate = 0.07;
+      if (this._rotation * flip > Math.PI / 6 - 0.1) {
+        target = Math.PI / 4 * flip;
+        rate = 0.015;
+      }
+    }
+    this._rotation = this.slerp2D(this._rotation, target, Math.min(1, rate * dt));
+  };
+
+  playerProto._syncJetpack = function () {
+    const jetpack = !!(this.p.isFlying && this._platformerMode);
+    this.p.isJetpack = jetpack;
+    const base = jetpack ? window.currentJetpack : window.currentShip;
+    if (!jetpack && !this._jetpackShown) return;
+    if (jetpack && this._jetpackShown === base) return;
+    if (!getAtlasFrame(this._scene, `${base}_001.png`)) {
+      if (jetpack && !this._jetpackLoading) {
+        this._jetpackLoading = true;
+        loadIconAtlases(this._scene, [base], () => { this._jetpackLoading = false; });
+      }
+      return;
+    }
+    this._jetpackShown = jetpack && base;
+    const layers = [[this._shipSpriteLayer, "_001.png"], [this._shipGlowLayer, "_glow_001.png"], [this._shipOverlayLayer, "_2_001.png"], [this._shipExtraLayer, "_extra_001.png"]];
+    for (const [layer, suffix] of layers) {
+      if (!layer?.sprite) continue;
+      const found = getAtlasFrame(this._scene, base + suffix);
+      layer._hasIconFrame = !!found;
+      if (found) layer.sprite.setTexture(found.atlas, found.frame);
+      if (suffix === "_extra_001.png") layer.sprite.setVisible(!!found && this._shipSpriteLayer.sprite.visible);
+    }
+  };
+
+  playerProto._platformerIdleKey = function (grounded, idle, special, idleDelay, specialDelay, dt) {
+    if (!this._platformerMode || !grounded || this.p.isDashing || !idle?.length || this._hasPlatformerInput()) {
+      this._platIdle = null;
+      return null;
+    }
+    const nextWait = () => 5 + Math.random() * 10;
+    const state = this._platIdle ||= { t: 0, wait: nextWait(), special: false };
+    state.t += Math.max(0, dt || 0);
+    if (!state.special && special?.length && state.t >= state.wait) {
+      state.special = true;
+      state.t = 0;
+    }
+    if (state.special) {
+      const frame = Math.floor(state.t / specialDelay);
+      if (frame < special.length) return special[frame];
+      state.special = false;
+      state.t = 0;
+      state.wait = nextWait();
+    }
+    return idle[Math.floor(state.t / idleDelay) % idle.length];
+  };
+
+  playerProto._startPlatformerDash = function (dash) {
+    this._platDash = null;
+    if (!this._platformerMode || !dash) return null;
+    const speed = 11.540004 * dash.speed;
+    const x = Math.cos(dash.angle) * speed;
+    this._platDash = { vx: x * d / 2, vy: -Math.sin(dash.angle) * speed, endBoost: dash.endBoost, maxTime: dash.maxTime, start: this._scene._plat.time };
+    this._platLandTime = -1;
+    if (Math.abs(x) > 0.001) this._scene._facePlatformer(x < 0);
+    return this._platDash;
+  };
+
+  const baseUpdateJump = playerProto.updateJump;
+  playerProto.updateJump = function (dt) {
+    const plat = this._scene?._plat;
+    if (!this._platformerMode || !plat) return baseUpdateJump.call(this, dt);
+    const p = this.p;
+    const dash = this._platDash;
+    if (dash && p.isDashing && dash.maxTime > 0 && plat.time - dash.start > dash.maxTime) p.upKeyDown = false;
+    const couldJump = p.canJump;
+    const wasFlipped = p.gravityFlipped;
+    const result = baseUpdateJump.call(this, dt);
+    if (dash && !p.isDashing) {
+      this._platDash = null;
+      plat.vx = dash.vx * dash.endBoost;
+      p.yVelocity = this._gdTrunc(dash.vy * dash.endBoost);
+      if (isCube(p)) this.runRotateAction();
+    }
+    if (couldJump && !p.canJump && !p.isJumping && !p.isDashing && p.gravityFlipped === wasFlipped
+      && this._platLandTime >= 0 && plat.time - this._platLandTime < 0.05) p.canJump = true;
+    if (isCube(p) && !p.onGround && !p.isDashing && !this.rotateActionActive && !this._hasPlatformerInput()) this.updateGroundRotation(dt);
+    return result;
   };
 })();

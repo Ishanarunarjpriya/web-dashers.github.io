@@ -283,6 +283,7 @@ class AudioManager {
     }  
     if (this._music) {
       this._music.stop();
+      this._scene.tweens.killTweensOf(this._music);
       this._music.destroy();
     }
     if (this._shouldUsePracticeSong()) {
@@ -411,6 +412,7 @@ class AudioManager {
   startMenuMusic() {
     if (this._music) {
       this._music.stop();
+      this._scene.tweens.killTweensOf(this._music);
       this._music.destroy();
     }
     this._music = this._scene.sound.add("menu_music", {
@@ -459,6 +461,7 @@ class AudioManager {
   fadeInMusic(durationMillis = 1000) {
     if (this._music) {
       this._music.stop();
+      this._scene.tweens.killTweensOf(this._music);
       this._music.destroy();
     }
     if (this._shouldUsePracticeSong()) {
@@ -591,6 +594,7 @@ class AudioManager {
     if (!this._triggerSong) return;
     const sound = this._triggerSong;
     this._triggerSong = null;
+    this._scene.tweens.killTweensOf(sound);
     try { sound.stop(); } catch (err) {}
     try { sound.destroy(); } catch (err) {}
   }
@@ -642,6 +646,7 @@ class AudioManager {
     sound.once("complete", () => {
       const index = entry.indexOf(sound);
       if (index >= 0) entry.splice(index, 1);
+      this._scene.tweens.killTweensOf(sound);
       try { sound.destroy(); } catch (err) {}
     });
   }
@@ -669,6 +674,7 @@ class AudioManager {
     if (!this._triggerSfx) return;
     for (const entry of this._triggerSfx.values()) {
       for (const sound of entry) {
+        this._scene.tweens.killTweensOf(sound);
         try { sound.stop(); } catch (err) {}
         try { sound.destroy(); } catch (err) {}
       }
