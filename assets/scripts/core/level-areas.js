@@ -401,7 +401,8 @@
         const v = this._areaValue(effect, x, y, center, obj);
         if (effect.type === 3) {
           const s = stateFor(isCollider, obj);
-          s.alpha = p[286] + v * (p[275] - p[286]);
+          const a = p[286] + v * (p[275] - p[286]);
+          s.alpha = s.alpha === null ? a : s.alpha * a;
           return;
         }
         if (v >= 1) return;
