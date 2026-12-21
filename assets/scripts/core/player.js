@@ -2528,6 +2528,7 @@ class PlayerObject {
   syncSprites(cameraX, cameraY, _0x3afedf, mirrorOffset) {
     const result = this._syncSpritesInner(cameraX, cameraY, _0x3afedf, mirrorOffset);
     const level = this._scene?._level;
+    this._applyPlatformerSquash();
     if ((level?.direction < 0) !== !!(this._platformerMode && this._platformerFacingLeft)) this._reflectReversedSprites();
     if (level?.gameplaySideways) this._reflectSidewaysSprites();
     return result;
@@ -2546,6 +2547,71 @@ class PlayerObject {
       sprite.x = 2 * px - sprite.x;
       sprite.rotation = -sprite.rotation;
       sprite.scaleX = -sprite.scaleX;
+    }
+  }
+  _isPlatformerMoving() {
+    const scene = this._scene;
+    const input = scene?._readPlatformerInput?.();
+    return !!(input?.left || input?.right || (scene?._plat && scene._plat.vx !== 0));
+  }
+  _animatePlatformerJump() {
+    const p = this.p;
+    if (this._isPlatformerMoving() || p.isFlying || p.isUfo || p.isWave || p.isSwing || p.isBall || p.isRobot || p.isSpider) return;
+    const a = Math.abs(Math.trunc(this._rotation * 180 / Math.PI)) % 360;
+    const side = (a >= 46 && a <= 134) || (a >= 226 && a <= 314);
+    const g = p.gravityScale > 0 ? p.gravityScale : 1;
+    const steps = side ? [[0.1 / g, 1.35, 0.8], [0.25 / g, 0.9, 1.1], [0.15 / g, 1, 1]] : [[0.1 / g, 0.8, 1.35], [0.25 / g, 1.1, 0.9], [0.15 / g, 1, 1]];
+    this._startPlatformerSquash(steps, false);
+  }
+  _startPlatformerSquash(steps, exiting) {
+    const cur = this._platSquash;
+    const sx = cur ? cur.sx : 1;
+    const sy = cur ? cur.sy : 1;
+    this._platSquash = { steps, i: 0, t: 0, fromX: sx, fromY: sy, sx, sy, exiting, last: performance.now() };
+  }
+  _applyPlatformerSquash() {
+    const s = this._platSquash;
+    if (!s) return;
+    if (!this._platformerMode || this.p.isDead) {
+      this._platSquash = null;
+      return;
+    }
+    if (!s.exiting && this._isPlatformerMoving()) {
+      this._startPlatformerSquash([[0.1, 1, 1]], true);
+      return this._applyPlatformerSquash();
+    }
+    const now = performance.now();
+    const warp = this._scene?._level?.timeWarp || 1;
+    s.t += Math.min(0.1, Math.max(0, (now - s.last) / 1000)) * warp;
+    s.last = now;
+    while (s.i < s.steps.length && s.t >= s.steps[s.i][0]) {
+      s.t -= s.steps[s.i][0];
+      s.fromX = s.steps[s.i][1];
+      s.fromY = s.steps[s.i][2];
+      s.i++;
+    }
+    if (s.i >= s.steps.length) {
+      this._platSquash = null;
+      return;
+    }
+    const [dur, tx, ty] = s.steps[s.i];
+    let k = dur > 0 ? s.t / dur : 1;
+    k = k < 0.5 ? 0.5 * Math.pow(k * 2, 2) : 1 - 0.5 * Math.pow((1 - k) * 2, 2);
+    s.sx = s.fromX + (tx - s.fromX) * k;
+    s.sy = s.fromY + (ty - s.fromY) * k;
+    const px = this._lastScreenX;
+    const py = this._lastScreenY;
+    for (const sprite of this._framedSprites()) {
+      if (!sprite || !sprite.visible) continue;
+      sprite.scaleX *= s.sx;
+      sprite.scaleY *= s.sy;
+      if (Number.isFinite(px) && Number.isFinite(py)) {
+        const dx = sprite.x - px, dy = sprite.y - py;
+        const c = Math.cos(sprite.rotation), si = Math.sin(sprite.rotation);
+        const lx = (dx * c + dy * si) * s.sx, ly = (-dx * si + dy * c) * s.sy;
+        sprite.x = px + lx * c - ly * si;
+        sprite.y = py + lx * si + ly * c;
+      }
     }
   }
   _platformerSolidHit(gameObj, x, y, lastY, left, right, top, bottom, size, landBot, landTop) {
@@ -4766,6 +4832,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
   }
   runRotateAction(direction = 1) {
     if (this.p.isSwing) return;
+    if (this._platformerMode && !this._isPlatformerMoving()) return;
     this.rotateActionActive = true;
     this.rotateActionTime = 0;
     this.rotateActionDuration = (this.p.isMini ? 1 / 3 : 0.39 / d) / (this.p.gravityScale > 0 ? this.p.gravityScale : 1);
@@ -5035,6 +5102,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       this.p.yVelocity = this._gdTrunc(this.flipMod() * this._gdSpeedConsts().yStart * (this.p.isMini ? 0.8 : 1));
       this._applySlopeJumpBoost();
       this.runRotateAction();
+      if (this._platformerMode) this._animatePlatformerJump();
       this._scene?._level?.gameEvent?.(12);
     } else if (this.p.isJumping) {
       this.p.yVelocity = this._gdTrunc(this.p.yVelocity - this._gdSpeedConsts().grav * _0x3d1c6f * this.flipMod());
