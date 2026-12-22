@@ -4110,6 +4110,8 @@ window.LevelObject = class LevelObject {
   if (objectDef) {
     const registerCollider = col => {
       if (String(levelObj._raw?.[134] ?? "0") === "1") col.passable = true;
+      col.multiActivate = String(levelObj._raw?.[99] ?? "0") === "1";
+      col.noMultiActivate = String(levelObj._raw?.[444] ?? "0") === "1";
       if (String(levelObj._raw?.[135] ?? "0") === "1" && col.type === solidType && !(Number(levelObj.rot) % 90)) col._flatHidden = true;
       col._baseX = col.x;
       col._baseY = col.y;
