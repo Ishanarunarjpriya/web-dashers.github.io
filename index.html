@@ -117,7 +117,7 @@
             var wispIndex = 0;
             var wispSession = null;
             var wispLoading = null;
-            var wispUntil = 0;
+            var wispDownUntil = 0;
             function loadWisp() {
                 if (!wispLoading) {
                     wispLoading = new Promise(function (resolve, reject) {
@@ -144,12 +144,15 @@
                 libcurl.set_websocket(WISP_SERVERS[wispIndex]);
                 wispSession = new libcurl.HTTPSession();
             }
-            function wispRequest(page, body) {
+            function withTimeout(promise) {
                 var timer;
                 var timeout = new Promise(function (_, reject) {
                     timer = setTimeout(function () { reject(new Error("Wisp timed out")); }, 15000);
                 });
-                var request = wispSession.fetch("https://www.boomlings.com/database/" + page, {
+                return Promise.race([promise, timeout]).finally(function () { clearTimeout(timer); });
+            }
+            function wispRequest(page, body) {
+                return withTimeout(wispSession.fetch("https://www.boomlings.com/database/" + page, {
                     method: "POST",
                     headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": " " },
                     body: body
@@ -158,10 +161,10 @@
                         if (!res.ok || isBlockPage(text)) throw new Error("GD refused the Wisp request");
                         return text;
                     });
-                });
-                return Promise.race([request, timeout]).finally(function () { clearTimeout(timer); });
+                }));
             }
             function viaWisp(page, body) {
+                if (Date.now() < wispDownUntil) return Promise.reject(new Error("Wisp is down"));
                 var tries = 0;
                 function attempt() {
                     var index = wispIndex;
@@ -171,11 +174,12 @@
                         return attempt();
                     });
                 }
-                return loadWisp().then(attempt).then(function (text) {
-                    wispUntil = Date.now() + 300000;
-                    activeIndex = 0;
-                    window._gdProxyUrl = GD_PROXY_HOSTS[0];
+                return withTimeout(loadWisp()).then(attempt).then(function (text) {
                     return new Response(text, { status: 200, headers: { "Content-Type": "text/plain" } });
+                }, function (err) {
+                    console.warn("Wisp fallback failed", err);
+                    wispDownUntil = Date.now() + 60000;
+                    throw err;
                 });
             }
             window.fetch = function (input, init) {
@@ -191,7 +195,7 @@
                 var attempts = 0;
                 var lastError = null;
                 var isAudio = url.indexOf("/audio-proxy?") !== -1;
-                var maxAttempts = !isAudio && Date.now() < wispUntil ? 1 : GD_PROXY_HOSTS.length;
+                var maxAttempts = GD_PROXY_HOSTS.length;
                 function tryHost(hostIndex) {
                     var host = GD_PROXY_HOSTS[hostIndex];
                     var attemptUrl = withHost(url, oldHost, host);
@@ -235,18 +239,18 @@
                 function load() {
                     var pageMatch = GD_PAGES.exec(decodeURIComponent(url));
                     var body = !isRequestObj && init && typeof init.body === "string" ? init.body : null;
-                    var canUseWisp = !isAudio && pageMatch && body !== null;
-                    return tryHost(activeIndex).then(function (res) {
-                        if (res.ok || !canUseWisp) return res;
-                        return viaWisp(pageMatch[0], body).catch(function (err) {
-                            console.warn("Wisp fallback failed", err);
-                            wispUntil = 0;
-                            return res;
+                    if (isAudio || !pageMatch || body === null) return tryHost(activeIndex);
+                    maxAttempts = 1;
+                    function useWisp() {
+                        return viaWisp(pageMatch[0], body).catch(function () {
+                            attempts = 0;
+                            maxAttempts = GD_PROXY_HOSTS.length - 1;
+                            return tryHost(1);
                         });
-                    }, function (err) {
-                        if (!canUseWisp) throw err;
-                        return viaWisp(pageMatch[0], body).catch(function () { wispUntil = 0; throw err; });
-                    });
+                    }
+                    return tryHost(0).then(function (res) {
+                        return res.ok ? res : useWisp();
+                    }, useWisp);
                 }
                 if (activeIndex !== 0 && Date.now() - fallbackSince > 300000) activeIndex = 0;
                 var songBody = !isRequestObj && init && typeof init.body === "string" && url.indexOf("getGJSongInfo.php") !== -1 ? init.body : null;
