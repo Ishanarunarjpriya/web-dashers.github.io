@@ -559,6 +559,14 @@
     this._scaledColliders.clear();
   };
 
+  proto._setToggleOrbFields = function (col, raw) {
+    col.toggleGroup = rawInt(raw, 51);
+    col.toggleActivate = rawBool(raw, 56);
+    col.claimTouch = rawBool(raw, 445);
+    col.spawnOnly = rawBool(raw, 504);
+    col.noEffects = rawBool(raw, 116);
+  };
+
   proto._spawnToggleBlock = function (levelObj, linkedObjectId) {
     const raw = levelObj._raw || {};
     const size = 60 * (Number(levelObj.scale) || 1);
@@ -566,10 +574,7 @@
     col.orbId = 3643;
     col.multiActivate = rawBool(raw, 99);
     col.noMultiActivate = rawBool(raw, 444);
-    col.toggleGroup = rawInt(raw, 51);
-    col.toggleActivate = rawBool(raw, 56);
-    col.claimTouch = rawBool(raw, 445);
-    col.spawnOnly = rawBool(raw, 504);
+    this._setToggleOrbFields(col, raw);
     col._eeObjectId = linkedObjectId;
     col._baseX = col.x;
     col._baseY = col.y;

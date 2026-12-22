@@ -799,6 +799,26 @@ class PlayerObject {
     gameObj = gameObj._sidewaysSource || gameObj;
     return this._scene._player?._platformerMode ? !gameObj.noMultiActivate : !!gameObj.multiActivate;
   }
+  _pressToggleOrb(gameObj) {
+    gameObj._eeTogglePress = this.p._pressCount;
+    this._setObjectActivated(gameObj, true);
+    if (gameObj.claimTouch) this._consumeOrbActivationInput();
+    if (gameObj.orbId === 1594) {
+      this._orbpadHitEffect(gameObj);
+      this._objectGameEvent(gameObj, jumpRingType);
+      this._markActivatedOrbSprites(gameObj);
+    }
+    this._scene?._level?.activateToggleBlock?.(gameObj);
+  }
+  _claimTouchedOrb() {
+    for (const gameObj of this._touchingOrbObjects) {
+      if (!gameObj.claimTouch || (!this._canMultiActivate(gameObj) && this._isObjectActivated(gameObj))) continue;
+      this._pressToggleOrb(gameObj);
+      this.p.upKeyDown = false;
+      return true;
+    }
+    return false;
+  }
   _rearmLeftObjects(contacts) {
     for (const gameObj of this._multiContacts) {
       if (contacts.has(gameObj)) continue;
@@ -3559,7 +3579,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
   }
 
   _orbpadHitEffect(gameObj) {
-    if (!gameObj || this._scene?._editorPlaytestActive || window.enableLDM) return;
+    if (!gameObj || gameObj.noEffects || this._scene?._editorPlaytestActive || window.enableLDM) return;
 
     const scene = this._scene;
     const worldX = Number(gameObj.x);
@@ -3603,7 +3623,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
   }
 
   _orbRingHitEffect(gameObj, force = false) {
-    if (!gameObj || this._scene?._editorPlaytestActive || (window.enableLDM && !force)) return;
+    if (!gameObj || gameObj.noEffects || this._scene?._editorPlaytestActive || (window.enableLDM && !force)) return;
 
     const scene = this._scene;
     const worldX = Number(gameObj.x);
@@ -5616,7 +5636,21 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     return bestSurface;
   }
 
+  _faceSpiderObject(gameObj) {
+    const source = gameObj._sidewaysSource || gameObj;
+    const rad = (Number(source.rotationDegrees ?? source.orbRotation) || 0) * Math.PI / 180;
+    const up = gameObj._sidewaysSource ? Math.sin(rad) : Math.cos(rad);
+    this.flipGravity((up < -0.01) !== !!source.flipY, 1.0);
+  }
+  _snapSpiderRotation() {
+    const p = this.p;
+    if (p.isFlying || p.isUfo || p.isWave || p.isSwing || p.isBall || p.isSpider || p.isRobot) return;
+    this.stopRotation();
+    this._rotation = p.gravityFlipped ? Math.PI : 0;
+  }
   _spiderTeleport(playerSize) {
+    this.p.upKeyDown = false;
+    if (this._scene) this._scene._stopJumpLatch = true;
     const playerWorldX = this._scene?._playerWorldX ?? centerX;
     const goingUp = !this.p.gravityFlipped;
     const nearestSurfaceY = this._findSpiderTeleportSurface(goingUp, playerWorldX, playerSize);
@@ -6243,9 +6277,10 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             let _padFlip = false;
             let _padNextTickVel = null;
             if (_padId === 3005) {
+              this._faceSpiderObject(gameObj);
               if (!this._spiderTeleport(playerSize)) continue;
               this._syncOtherDualGravityForBlueBoost();
-              this.playGravityEffect(this.p.gravityFlipped);
+              this._snapSpiderRotation();
               if (this.p.isBall) {
                 const gravityDir = this.p.gravityFlipped ? -1 : 1;
                 this.p.ballNormalRotate = this.p.mirrored ? -gravityDir : gravityDir;
@@ -6323,20 +6358,16 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
           const _isDash = (_orbId === 1704 || _orbId === 1751);
           const justPressed = this.p.upKeyDown && !this.p.wasUpKeyDown;
           const _needsClick = !_orbInputConsumedThisStep && !this.p._orbActivationConsumedForPress && ((this.p.isFlying || this.p.isUfo || this.p.isWave || this.p.isSwing) ? justPressed : (justPressed || (this.p.queuedHold && this.p.upKeyDown)));
-          if (_orbId !== 3643 || gameObj.claimTouch) this.p.touchingRing = true;
+          const _isToggleOrb = _orbId === 3643 || _orbId === 1594;
+          if (!_isToggleOrb || gameObj.claimTouch) this.p.touchingRing = true;
           if (!this._touchingOrbObjects.has(gameObj)) {
             this._orbRingHitEffect(gameObj);
           }
           _currentOrbTouches.add(gameObj);
-          if (_orbId === 3643) {
+          if (_isToggleOrb) {
             if (_needsClick && (this._canMultiActivate(gameObj) || !this._isObjectActivated(gameObj)) && gameObj._eeTogglePress !== this.p._pressCount) {
-              gameObj._eeTogglePress = this.p._pressCount;
-              this._setObjectActivated(gameObj, true);
-              if (gameObj.claimTouch) {
-                _orbInputConsumedThisStep = true;
-                this._consumeOrbActivationInput();
-              }
-              this._scene?._level?.activateToggleBlock?.(gameObj);
+              if (gameObj.claimTouch) _orbInputConsumedThisStep = true;
+              this._pressToggleOrb(gameObj);
             }
             continue;
           }
@@ -6403,17 +6434,11 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
                 _slopeKillPending = false;
                 break;
               }
-              if (_orbId === 1594) {
-                this.flipGravity(!this.p.gravityFlipped);
-                this._syncOtherDualGravityForBlueBoost();
-                this.updateballrotation(true, 0.3);
-                _boostedThisStep = true;
-                this._iconEffectBoostTrail = true;
-              } else if (_orbId === 444 || _orbId === 3004) {
+              if (_orbId === 444 || _orbId === 3004) {
+                this._faceSpiderObject(gameObj);
                 if (!this._spiderTeleport(this.p.isMini ? 18 : 30)) continue;
-                this.playGravityEffect(this.p.gravityFlipped);
                 this._syncOtherDualGravityForBlueBoost();
-                this.runRotateAction();
+                this._snapSpiderRotation();
                 _boostedThisStep = true;
                   _teleportedThisStep = true;
                   bestSlopeCandidate = null;
