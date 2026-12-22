@@ -4407,6 +4407,7 @@ window.LevelObject = class LevelObject {
       orbObj.orbRotation = levelObj.rot || 0;
       orbObj._dashHoldTicks = 0;
       if (levelObj.id === 3644) orbObj._raw = levelObj._raw || {};
+      if (parseInt(levelObj.id, 10) === 1594) this._setToggleOrbFields?.(orbObj, levelObj._raw || {});
       if (levelObj.id === 3027) {
         orbObj.teleport = { ...this._parseTeleportSettings(levelObj._raw), targetGroup: parseInt(levelObj._raw?.[51] ?? 0, 10) || 0 };
       }

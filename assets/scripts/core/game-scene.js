@@ -1567,12 +1567,14 @@ class GameScene extends UIScene {
         this._state2.queuedHold = true;
         this._state2._orbActivationConsumedForPress = false;
       }
+      if (this._player._claimTouchedOrb()) this._stopJumpLatch = true;
+      if (this._isDual && !this._state2.isDead) this._player2._claimTouchedOrb();
       const _dualImmediateBeforeGravity = !!this._state.gravityFlipped;
       let _primaryImmediateJumped = false;
       if (!this._state.isFlying && !this._state.isWave && !this._state.isUfo && !this._state.isSwing && this._state.canJump) {
         this._player.updateJump(0);
         _primaryImmediateJumped = true;
-      } else if (this._state.isUfo) {
+      } else if (this._state.isUfo && this._state.upKeyDown) {
         if (!this._player._shouldPrioritizeUfoOrbInput?.()) {
           this._player.updateJump(0);
           _primaryImmediateJumped = true;
