@@ -111,11 +111,15 @@
                 return songInfoPending[id].then(function (r) { return songInfoResponse(r.text, r.status); });
             }
             var GD_PAGES = /(getGJLevels21|downloadGJLevel22|getGJSongInfo|getGJDailyLevel)\.php/;
+            var WISP_IDLE_MS = 30000;
             var WISP_SERVERS = [
                 "wss://wisp.freewisp.org/"
             ];
             var wispIndex = 0;
             var wispSession = null;
+            var wispSessions = [];
+            var wispActive = 0;
+            var wispIdleTimer = null;
             var wispLoading = null;
             var wispDownUntil = 0;
             function loadWisp() {
@@ -143,6 +147,27 @@
                 wispIndex = index % WISP_SERVERS.length;
                 libcurl.set_websocket(WISP_SERVERS[wispIndex]);
                 wispSession = new libcurl.HTTPSession();
+                wispSessions.push(wispSession);
+            }
+            function closeWisp() {
+                wispSessions.forEach(function (session) { try { session.close(); } catch (e) {} });
+                wispSessions = [];
+                wispSession = null;
+                var connections = libcurl.wisp.wisp_connections;
+                Object.keys(connections).forEach(function (server) {
+                    var connection = connections[server];
+                    delete connections[server];
+                    connection.on_ws_close();
+                    connection.dispatchEvent = function () { return true; };
+                    connection.ws.close();
+                });
+            }
+            function holdWisp(promise) {
+                wispActive++;
+                clearTimeout(wispIdleTimer);
+                return promise.finally(function () {
+                    if (--wispActive === 0) wispIdleTimer = setTimeout(closeWisp, WISP_IDLE_MS);
+                });
             }
             function withTimeout(promise) {
                 var timer;
@@ -152,7 +177,8 @@
                 return Promise.race([promise, timeout]).finally(function () { clearTimeout(timer); });
             }
             function wispRequest(page, body) {
-                return withTimeout(wispSession.fetch("https://www.boomlings.com/database/" + page, {
+                if (!wispSession) useWispServer(wispIndex);
+                return holdWisp(withTimeout(wispSession.fetch("https://www.boomlings.com/database/" + page, {
                     method: "POST",
                     headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": " " },
                     body: body
@@ -161,7 +187,7 @@
                         if (!res.ok || isBlockPage(text)) throw new Error("GD refused the Wisp request");
                         return text;
                     });
-                }));
+                })));
             }
             function viaWisp(page, body) {
                 if (Date.now() < wispDownUntil) return Promise.reject(new Error("Wisp is down"));
@@ -179,6 +205,7 @@
                 }, function (err) {
                     console.warn("Wisp fallback failed", err);
                     wispDownUntil = Date.now() + 60000;
+                    if (wispSession) closeWisp();
                     throw err;
                 });
             }
