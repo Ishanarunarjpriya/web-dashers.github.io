@@ -1031,8 +1031,8 @@ window.LevelObject = class LevelObject {
     this._glowSpriteKeys = new Set();
     this._enterEffectTriggers = [];
     this._enterEffectTriggerIdx = 0;
-    this._activeEnterEffect = 0;
-    this._activeExitEffect = 0;
+    this._activeEnterEffect = {};
+    this._activeExitEffect = {};
     this._moveTriggers = [];
     this._moveTriggerIdx = 0;
     this._activeMoveTweens = [];
@@ -1095,6 +1095,7 @@ window.LevelObject = class LevelObject {
     this._touchInstantCountTriggerActivated = new Set();
     this._itemCounts = {};
     this._triggerGroupsByUid = new Map();
+    this._triggerControlIds = new Map();
     this._spawnFiredUids = new Set();
     this._initGenericTriggers();
     this._pulseTriggers = [];
@@ -1456,6 +1457,8 @@ window.LevelObject = class LevelObject {
   _makeTriggerBase(levelObj, linkedObjectId) {
     const groups = this._getLevelObjectGroupIds(levelObj);
     if (groups.length) this._triggerGroupsByUid.set(linkedObjectId, groups);
+    const controlId = parseInt(levelObj?._raw?.[534] ?? 0, 10) || 0;
+    if (controlId) this._triggerControlIds.set(linkedObjectId, controlId);
     return {
       uid: linkedObjectId,
       spawnTriggered: this._isTriggerSpawnTriggered(levelObj),
@@ -2802,6 +2805,7 @@ window.LevelObject = class LevelObject {
       }).setOrigin(0.5);
     }
 
+    this._applyTextStyle?.(textSprite, levelObj, textSize);
     const textScale = gdObjectScale(levelObj);
     applyGDObjectTransform(
       textSprite,
@@ -2998,7 +3002,9 @@ window.LevelObject = class LevelObject {
       this._enterEffectTriggers.push({
         ...triggerBase,
         x: levelObj.x * 2,
-        effect: objectDef.enterEffect
+        effect: objectDef.enterEffect,
+        enterChannel: parseInt(levelObj._raw[344] ?? 0, 10) || 0,
+        enterSide: parseInt(levelObj._raw[217] ?? 0, 10) || 0
       });
     }
 
@@ -3020,7 +3026,8 @@ window.LevelObject = class LevelObject {
         lockCameraX: String(_raw?.[141] ?? "0") === "1",
         lockCameraY: String(_raw?.[142] ?? "0") === "1",
         modX: parseFloat(_raw?.[143] ?? 1) || 1,
-        modY: parseFloat(_raw?.[144] ?? 1) || 1
+        modY: parseFloat(_raw?.[144] ?? 1) || 1,
+        ...this._parseMoveTarget(_raw)
       });
     }
 
@@ -3030,6 +3037,7 @@ window.LevelObject = class LevelObject {
         ...triggerBase,
         x: levelObj.x * 2,
         y: levelObj.y * 2,
+        touchTriggered: String(_raw?.[11] ?? "0") === "1",
         duration: parseFloat(_raw[10] ?? 0),
         targetGroup: parseInt(_raw[51] ?? 0, 10),
         targetOpacity: Math.max(0, Math.min(1, parseFloat(_raw[35] ?? 1)))
@@ -3068,6 +3076,8 @@ window.LevelObject = class LevelObject {
       this._rotateTriggers.push({
         ...triggerBase,
         x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: String(_raw?.[11] ?? "0") === "1",
         targetGroup: rotateGroups.targetGroup,
         degrees: parseFloat(_raw[68] ?? 0),
         duration: parseFloat(_raw[10] ?? 0),
@@ -3075,7 +3085,8 @@ window.LevelObject = class LevelObject {
         easingRate: parseFloat(_raw[85] ?? 2),
         lockRotation: _raw[70] === "1",
         times360: parseInt(_raw[69] ?? 0, 10),
-        centerGroup: rotateGroups.centerGroup
+        centerGroup: rotateGroups.centerGroup,
+        ...this._parseRotateTarget(_raw)
       });
     }
 
@@ -3085,6 +3096,8 @@ window.LevelObject = class LevelObject {
       this._pulseTriggers.push({
         ...triggerBase,
         x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: String(_raw?.[11] ?? "0") === "1",
         targetGroup: targetType === 1 ? parseInt(_raw[51] ?? 0, 10) : 0,
         targetChannel: targetType === 0 ? parseInt(_raw[51] ?? 0, 10) : 0,
         targetType: targetType,
@@ -3123,7 +3136,9 @@ window.LevelObject = class LevelObject {
         x: levelObj.x * 2,
         y: levelObj.y * 2,
         touchTriggered: String(_raw?.[11] ?? _raw?.["11"] ?? "0") === "1",
-        targetGroup: parseInt(_raw[51] ?? 0, 10)
+        targetGroup: parseInt(_raw[51] ?? 0, 10),
+        command: parseInt(_raw[580] ?? 0, 10) || 0,
+        useControlId: String(_raw[535] ?? "0") === "1"
       });
     }
 
@@ -3368,6 +3383,7 @@ window.LevelObject = class LevelObject {
   levelObj._eeObjectId = linkedObjectId;
   if (levelObj._raw) delete levelObj._raw._eeObjectId;
   this._resetobject[linkedObjectId] = levelObj;
+  if (Number(levelObj.id) === 2902) this._parseStandaloneTeleport(levelObj, this._makeTriggerBase(levelObj, linkedObjectId));
   let hasCollisionEntry = false;
 
   const worldX = levelObj.x * 2;
@@ -3427,7 +3443,7 @@ window.LevelObject = class LevelObject {
     spr._animInterval = visualDef.animInterval || 100;
     spr._animIdx = 0;
     spr._animScene = scene;
-    spr._lastAnimSwap = (window._animTimer || 0) - Math.random() * spr._animInterval;
+    spr._lastAnimSwap = (window._animTimer || 0) - ((linkedObjectId * 0.618) % 1) * spr._animInterval;
     window._animatedSprites.push(spr);
   };
 
@@ -4286,6 +4302,7 @@ window.LevelObject = class LevelObject {
           collider.teleportTargetX = worldX;
           collider.teleportTargetY = worldY + yOffset * 2;
           collider.teleportYOffset = yOffset * 2;
+          collider.teleport = this._parseTeleportSettings(levelObj._raw);
         }
         registerCollider(collider);
         this.objects.push(collider);
@@ -4388,10 +4405,25 @@ window.LevelObject = class LevelObject {
       orbObj.orbRotation = levelObj.rot || 0;
       orbObj._dashHoldTicks = 0;
       if (levelObj.id === 3644) orbObj._raw = levelObj._raw || {};
+      if (levelObj.id === 3027) {
+        orbObj.teleport = { ...this._parseTeleportSettings(levelObj._raw), targetGroup: parseInt(levelObj._raw?.[51] ?? 0, 10) || 0 };
+      }
       registerCollider(orbObj);
       this.objects.push(orbObj);
       hasCollisionEntry = true;
       this._addCollisionToSection(orbObj);
+    } else if (this._isCollectible?.(parseInt(levelObj.id, 10))) {
+      if (!noTouch) {
+        const itemObj = new Collider(coinType, worldX, worldY, (objectDef.gridW || 1) * a * hitScaleX, (objectDef.gridH || 1) * a * hitScaleY, levelObj.rot || 0);
+        itemObj.coinId = parseInt(levelObj.id, 10);
+        itemObj.collect = this._parseCollectible(levelObj._raw || {});
+        itemObj.hideEffects = String(levelObj._raw?.[116] ?? "0") === "1";
+        itemObj._itemUid = linkedObjectId;
+        registerCollider(itemObj);
+        this.objects.push(itemObj);
+        hasCollisionEntry = true;
+        this._addCollisionToSection(itemObj);
+      }
     } else if (objectDef.type === coinType) {
       const coinW = (objectDef.gridW || 1) * a * hitScaleX;
       const coinH = (objectDef.gridH || 1) * a * hitScaleY;
@@ -5432,6 +5464,12 @@ window.LevelObject = class LevelObject {
     proxy.hypoBy = col.hypoBx;
     proxy.rightAx = col.rightAy;
     proxy.rightAy = col.rightAx;
+    if (col.type === slopeType) {
+      proxy.slopeSolidBelow = proxy.rightAy < 0;
+      proxy.slopeFlipY = !proxy.slopeSolidBelow;
+      proxy.gdSolidAbove = proxy.rightAy > 0;
+      proxy.gdWallOnLeft = proxy.rightAx < 0;
+    }
     return proxy;
   }
   getNearbySectionObjects(_0x2e85c7) {
@@ -5476,8 +5514,7 @@ window.LevelObject = class LevelObject {
         break;
       }
       if (!_0x937c72.spawnTriggered) {
-        this._activeEnterEffect = _0x937c72.effect;
-        this._activeExitEffect = _0x937c72.effect;
+        this._setEnterEffect(_0x937c72);
       }
       this._enterEffectTriggerIdx++;
     }
@@ -5851,6 +5888,7 @@ window.LevelObject = class LevelObject {
   _startMoveTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
     const pos = this._getMoveTriggerPlayerPosition();
+    const target = trig.targeted && !trig.dynamic ? this._moveTargetOffset(trig) : null;
     this._activeMoveTweens.push({
       trig,
       elapsed: 0,
@@ -5859,6 +5897,8 @@ window.LevelObject = class LevelObject {
       prevPlayerY: pos.playerY,
       prevCameraX: pos.cameraX,
       prevCameraY: pos.cameraY,
+      offsetX: target ? target.x : trig.offsetX,
+      offsetY: target ? target.y : trig.offsetY
     });
     if (!this._groupOffsets[trig.targetGroup]) {
       this._groupOffsets[trig.targetGroup] = { x: 0, y: 0 };
@@ -5899,7 +5939,15 @@ window.LevelObject = class LevelObject {
     while (i < this._activeMoveTweens.length) {
       const anim = this._activeMoveTweens[i];
       const { trig } = anim;
-      const dur = trig.duration > 0 ? trig.duration : 0;
+      if (trig.dynamic) {
+        if (!this._groupOffsets[trig.targetGroup]) this._groupOffsets[trig.targetGroup] = { x: 0, y: 0 };
+        const done = this._stepDynamicMove(anim, dt);
+        dirtyGroups.add(trig.targetGroup);
+        if (done) this._activeMoveTweens.splice(i, 1);
+        else i++;
+        continue;
+      }
+      const dur = trig.duration > 0 && !trig.silent ? trig.duration : 0;
       const endless = trig.duration < 0 && (trig.lockX || trig.lockY || trig.lockCameraX || trig.lockCameraY);
 
       anim.elapsed += dt;
@@ -5915,10 +5963,10 @@ window.LevelObject = class LevelObject {
       const followPos = (trig.lockX || trig.lockY || trig.lockCameraX || trig.lockCameraY) ? this._getMoveTriggerPlayerPosition() : null;
       const deltaX = trig.lockX
         ? (followPos.playerX - anim.prevPlayerX) * (trig.modX ?? 1)
-        : (trig.lockCameraX ? (followPos.cameraX - anim.prevCameraX) * (trig.modX ?? 1) : (trig.offsetX * amount));
+        : (trig.lockCameraX ? (followPos.cameraX - anim.prevCameraX) * (trig.modX ?? 1) : (anim.offsetX * amount));
       const deltaY = trig.lockY
         ? -(followPos.playerY - anim.prevPlayerY) * (trig.modY ?? 1)
-        : (trig.lockCameraY ? -(followPos.cameraY - anim.prevCameraY) * (trig.modY ?? 1) : -(trig.offsetY * amount));
+        : (trig.lockCameraY ? -(followPos.cameraY - anim.prevCameraY) * (trig.modY ?? 1) : -(anim.offsetY * amount));
       if (followPos) {
         anim.prevPlayerX = followPos.playerX;
         anim.prevPlayerY = followPos.playerY;
@@ -6001,7 +6049,9 @@ window.LevelObject = class LevelObject {
 
   _startRotateTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
-    const totalDeg = trig.degrees + (trig.times360 * 360);
+    const totalDeg = trig.targeted && !trig.dynamic
+      ? this._rotateTargetAngle(trig) ?? trig.degrees + trig.times360 * 360
+      : trig.degrees + trig.times360 * 360;
     this._activeRotateTweens.push({
       trig,
       elapsed: 0,
@@ -6072,7 +6122,8 @@ window.LevelObject = class LevelObject {
       delay: randomizedDelay,
       elapsed: 0,
       remap,
-      ordered: !!trig.ordered
+      ordered: !!trig.ordered,
+      sourceUid: trig.uid
     });
   }
 
@@ -6142,12 +6193,11 @@ window.LevelObject = class LevelObject {
   _fireSpawnedTrigger(list, trig, colorManager, remap) {
     if (list === this._colorTriggers) {
       if (colorManager && typeof colorManager.triggerColor === "function") {
-        colorManager.triggerColor(trig.index, trig.color, trig.duration, trig.copy, trig.opacity);
+        colorManager.triggerColor(trig.index, trig.color, trig.duration, trig.copy, trig.opacity, trig.uid);
       }
       this.setChannelBlending(trig.index, !!trig.blending);
     } else if (list === this._enterEffectTriggers) {
-      this._activeEnterEffect = trig.effect;
-      this._activeExitEffect = trig.effect;
+      this._setEnterEffect(trig);
     } else if (list === this._moveTriggers) this._startMoveTriggerTween(trig);
     else if (list === this._alphaTriggers) this._startAlphaTriggerTween(trig);
     else if (list === this._rotateTriggers) this._startRotateTriggerTween(trig);
@@ -6176,7 +6226,7 @@ window.LevelObject = class LevelObject {
     else if (list === this._genericTriggers) this._fireGenericTrigger(trig, colorManager);
   }
 
-  _activateSpawnedGroup(groupId, colorManager, remap = null, ordered = false, overdue = 0) {
+  _activateSpawnedGroup(groupId, colorManager, remap = null, ordered = false, overdue = 0, sourceUid = -1) {
     const targetGroup = parseInt(groupId ?? 0, 10);
     if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
 
@@ -6212,7 +6262,7 @@ window.LevelObject = class LevelObject {
         const { list, trig } = entries[i];
         const delay = (trig.x - originX) / 2 / 311.5801086425781 - (Number(overdue) || 0);
         if (i === 0 || delay <= 0) this._fireSpawnedTrigger(list, trig, colorManager, remap);
-        else this._orderedSpawnQueue.push({ list, trig, remap, delay, elapsed: 0 });
+        else this._orderedSpawnQueue.push({ list, trig, remap, delay, elapsed: 0, sourceUid });
       }
       return;
     }
@@ -6261,7 +6311,7 @@ window.LevelObject = class LevelObject {
       const idx = this._activeSpawnDelays.findIndex(item => item.elapsed >= item.delay);
       if (idx < 0) break;
       const item = this._activeSpawnDelays.splice(idx, 1)[0];
-      this._activateSpawnedGroup(item.targetGroup, colorManager, item.remap, item.ordered, item.elapsed - item.delay);
+      this._activateSpawnedGroup(item.targetGroup, colorManager, item.remap, item.ordered, item.elapsed - item.delay, item.sourceUid);
     }
   }
 
@@ -6401,7 +6451,7 @@ window.LevelObject = class LevelObject {
     while (this._rotateTriggerIdx < this._rotateTriggers.length) {
       const trig = this._rotateTriggers[this._rotateTriggerIdx];
       if (trig.x > playerX) break;
-      if (!trig.spawnTriggered) this._startRotateTriggerTween(trig);
+      if (!trig.spawnTriggered && !trig.touchTriggered) this._startRotateTriggerTween(trig);
       this._rotateTriggerIdx++;
     }
   }
@@ -6414,10 +6464,12 @@ window.LevelObject = class LevelObject {
       const { trig } = anim;
       const dur = trig.duration > 0 ? trig.duration : 0;
       anim.elapsed += dt;
-      const progress = dur > 0 ? Math.min(anim.elapsed / dur, 1) : 1;
+      const progress = dur > 0 ? Math.min(anim.elapsed / dur, 1) : trig.dynamic ? 0 : 1;
       const curSample = Easing.sample(trig.easingType, trig.easingRate, progress);
       const prevSample = Easing.sample(trig.easingType, trig.easingRate, anim.prevProgress);
-      const deltaRot = (curSample - prevSample) * anim.totalRad;
+      const deltaRot = trig.dynamic
+        ? (this._rotateTargetAngle(trig) || 0) / trig.aimEasing * Math.PI / 180
+        : (curSample - prevSample) * anim.totalRad;
       anim.prevProgress = progress;
 
       if (!this._groupRotations[trig.targetGroup]) {
@@ -6436,18 +6488,6 @@ window.LevelObject = class LevelObject {
       }
     }
     this._applyGroupTransforms(dirtyGroups);
-  }
-
-  _executeStopTrigger(trig) {
-    if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
-    const targetGroup = parseInt(trig.targetGroup ?? 0, 10);
-    if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
-
-    this._activeMoveTweens = this._activeMoveTweens.filter(anim => anim?.trig?.targetGroup !== targetGroup);
-    this._activeRotateTweens = this._activeRotateTweens.filter(anim => anim?.trig?.targetGroup !== targetGroup);
-    this._activeFollowPlayerYTweens = this._activeFollowPlayerYTweens.filter(anim => anim?.trig?.targetGroup !== targetGroup);
-    this._activeFollowTweens = this._activeFollowTweens.filter(anim => anim?.trig?.targetGroup !== targetGroup);
-    this.stopAdvancedTriggers?.(targetGroup);
   }
 
   checkStopTriggers(playerX) {
@@ -6479,6 +6519,7 @@ window.LevelObject = class LevelObject {
   }
 
   resetStopTriggers() {
+    this._activePaused = [];
     this._stopTriggerIdx = 0;
     this._touchStopTriggerActivated = new Set();
   }
@@ -7406,6 +7447,7 @@ window.LevelObject = class LevelObject {
 
   resetRotateTriggers() {
     this._rotateTriggerIdx = 0;
+    this._touchRotateTriggerActivated = new Set();
     this._activeRotateTweens = [];
     this._groupRotations = {};
     const seenSprites = new Set();
@@ -7462,7 +7504,7 @@ window.LevelObject = class LevelObject {
     while (this._pulseTriggerIdx < this._pulseTriggers.length) {
       const trig = this._pulseTriggers[this._pulseTriggerIdx];
       if (trig.x > playerX) break;
-      if (!trig.spawnTriggered) this._startPulseTrigger(trig);
+      if (!trig.spawnTriggered && !trig.touchTriggered) this._startPulseTrigger(trig);
       this._pulseTriggerIdx++;
     }
   }
@@ -7614,6 +7656,7 @@ window.LevelObject = class LevelObject {
   }
 
   resetPulseTriggers() {
+    this._touchPulseTriggerActivated = new Set();
     this._colorDirty = true;
     this._scene?._colorManager?.clearPulses?.();
     this._pulseTriggerIdx = 0;
@@ -7862,8 +7905,8 @@ window.LevelObject = class LevelObject {
   }
   resetEnterEffectTriggers() {
     this._enterEffectTriggerIdx = 0;
-    this._activeEnterEffect = 0;
-    this._activeExitEffect = 0;
+    this._activeEnterEffect = {};
+    this._activeExitEffect = {};
     for (let _0x17a21d = 0; _0x17a21d < this._sections.length; _0x17a21d++) {
       if (!this._flatDepth) this._setSectionVisible(_0x17a21d, true);
       const _0x14a035 = this._sections[_0x17a21d];
@@ -8020,8 +8063,9 @@ window.LevelObject = class LevelObject {
         let _0x289aa2;
         const _eeMargin = effectSprite._eeFadeMargin || 0;
         _0x289aa2 = _0x1b2883 ? Math.max(0, Math.min(1, (_0x548004 - _0xeded99 + _eeMargin) / _0xa24372)) : Math.max(0, Math.min(1, (_0xeded99 + _eeMargin - _0x29a51b) / _0xa24372));
-        const _eeFadeK = effectSprite._eeDontFade ? 1 : _0x289aa2;
-        const _eeEnterK = effectSprite._eeDontEnter ? 1 : _0x289aa2;
+        const _0x453353 = (_0x1b2883 ? this._activeEnterEffect : this._activeExitEffect)[effectSprite._eeEnterChannel || 0] || 0;
+        const _eeFadeK = effectSprite._eeDontFade || _0x453353 === 12 ? 1 : _0x289aa2;
+        const _eeEnterK = effectSprite._eeDontEnter || _0x453353 === 12 ? 1 : _0x289aa2;
         if (_eeFadeK >= 1 && _eeEnterK >= 1) {
           if (effectSprite._eeActive) {
             effectSprite._eeActive = false;
@@ -8040,8 +8084,8 @@ window.LevelObject = class LevelObject {
           }
           continue;
         }
+        if (_0x453353 >= 7 && (!effectSprite._eeActive || effectSprite._eeShiftEffect !== _0x453353)) this._pickEnterShift(effectSprite, _0x453353);
         effectSprite._eeActive = true;
-        const _0x453353 = _0x1b2883 ? this._activeEnterEffect : this._activeExitEffect;
         const _0x20804e = 1 - _eeEnterK;
         const visOffX = effectSprite._eeVisOffX || 0;
         const visOffY = effectSprite._eeVisOffY || 0;
@@ -8073,6 +8117,14 @@ window.LevelObject = class LevelObject {
             if (!effectSprite._eeAudioScale) {
               _0x127ace = 1 + _0x20804e * 0.75;
             }
+            break;
+          case 7:
+          case 8:
+          case 9:
+          case 10:
+          case 11:
+            _0x17437c = effectSprite._eeWorldX + visOffX + effectSprite._eeShiftX * _0x5e9f2a * _0x20804e;
+            _0x50e6d9 = effectSprite._eeBaseY + visOffY - effectSprite._eeShiftY * _0x5e9f2a * _0x20804e;
         }
         if (effectSprite._beastManaged) {
           effectSprite._eeEffectOffsetX = _0x17437c - effectSprite._eeWorldX;

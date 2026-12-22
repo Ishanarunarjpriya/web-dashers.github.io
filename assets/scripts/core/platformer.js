@@ -235,12 +235,13 @@
     }
   };
 
-  const LEVEL_STATE_KEY = /^_active(?!StartPosIndex|InvisibleBlocks)|TriggerIdx$|^_touch\w*Activated$|^_genericFired$|^_genericTouching$|^_spawnFiredUids$|^_orderedSpawnQueue$|^_armedOnDeathTriggers$|^_keyframeAnims$|^_advFollows$|^_advFollowAcc$|^_advHistory$|^_areaEffects$|^_enterEffects$|^_group(Offsets|Rotations|Opacity|Scales|ToggledOff)$|^_hasGroupScales$|^_itemCounts$|^_timers$|^_points$|^_levelTime$|^staticCamera$|^cameraEdges$|^camera(OffsetX|OffsetY|Zoom|Angle)$|^gameplayOffset[XY]$|^_cameraAngleTarget$|^_camera\w*Tweens?$|^_sequenceStates$|^_eventStamps$|^_preppedSong$|^playerHidden$|^p[12]GravityScale$|^_?timeWarp$|^_genericTriggerIdx$|^_reverseIdx$|^_shakeState$|^_persistent(Items|Timers)$/;
-  const isPlain = (v) => v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype && !("uid" in v);
+  const LEVEL_STATE_KEY = /^_active(?!StartPosIndex|InvisibleBlocks)|TriggerIdx$|^_touch\w*Activated$|^_genericFired$|^_genericTouching$|^_collectedItems$|^_spawnFiredUids$|^_orderedSpawnQueue$|^_armedOnDeathTriggers$|^_keyframeAnims$|^_advFollows$|^_advFollowAcc$|^_advHistory$|^_areaEffects$|^_enterEffects$|^_group(Offsets|Rotations|Opacity|Scales|ToggledOff)$|^_hasGroupScales$|^_itemCounts$|^_timers$|^_points$|^_levelTime$|^staticCamera$|^cameraEdges$|^camera(OffsetX|OffsetY|Zoom|Angle)$|^gameplayOffset[XY]$|^_cameraAngleTarget$|^_camera\w*Tweens?$|^_sequenceStates$|^_eventStamps$|^playerHidden$|^p[12]GravityScale$|^_?timeWarp$|^_genericTriggerIdx$|^_reverseIdx$|^_shakeState$|^_persistent(Items|Timers)$|^_mgOffset|^mgSpeedMod/;
+  const COLOR_STATE = ["_colors", "_copies", "_opacity", "_opacityActions", "_pulses", "_coloredChannels", "_actions"];
+  const isPlain = (v) => v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype && !("touchHalfW" in v);
   const cloneState = (v, depth = 0) => {
     if (!v || typeof v !== "object" || depth > 4) return v;
     if (Array.isArray(v)) {
-      if (depth > 0 && v.some(e => e && typeof e === "object" && "uid" in e)) return v;
+      if (depth > 0 && v.some(e => e && typeof e === "object" && "touchHalfW" in e)) return v;
       return v.map(e => cloneState(e, depth + 1));
     }
     if (v instanceof Map) return new Map([...v].map(([k, e]) => [k, cloneState(e, depth + 1)]));
@@ -254,13 +255,20 @@
   window.LevelObject.prototype._snapshotTriggerState = function () {
     const state = {};
     for (const k of Object.keys(this)) if (LEVEL_STATE_KEY.test(k)) state[k] = cloneState(this[k]);
-    return state;
+    const colors = {};
+    for (const k of COLOR_STATE) colors[k] = cloneState(this._scene._colorManager[k]);
+    return { state, colors };
   };
 
-  window.LevelObject.prototype._restoreTriggerState = function (state) {
+  window.LevelObject.prototype._restoreTriggerState = function ({ state, colors }) {
+    for (const g of Object.keys(this._groupToggledOff || {})) {
+      if (this._groupToggledOff[g] && !state._groupToggledOff?.[g]) this._executeToggleTrigger?.({ targetGroup: Number(g), activate: true });
+    }
     for (const k of Object.keys(state)) this[k] = cloneState(state[k]);
+    for (const k of COLOR_STATE) this._scene._colorManager[k] = cloneState(colors[k]);
     const groups = new Set();
     for (const src of [this._groupOffsets, this._groupRotations, this._groupScales]) for (const g of Object.keys(src || {})) groups.add(Number(g));
+    this._syncCollected();
     this._groupCenterCache = null;
     if (groups.size) this._applyGroupTransforms(groups);
     for (const g of Object.keys(this._groupToggledOff || {})) this._executeToggleTrigger?.({ targetGroup: Number(g), activate: false });
@@ -272,9 +280,9 @@
   proto._respawnFromCheckpoint = function () {
     const cp = this._practicedMode?.loadLastCheckpoint?.();
     const result = baseRespawn.apply(this, arguments);
+    if (cp?.levelState) this._level._restoreTriggerState(cp.levelState);
     if (cp?.fromObject) {
       for (const o of this._level?._checkpointObjs || []) if (o.active && o.order > cp.cpOrder) o.active = false;
-      if (cp.levelState) this._level._restoreTriggerState(cp.levelState);
       this._plat && (this._plat.vx = 0, this._plat.camX = NaN);
       if (cp.respawnGroup > 0) this._level._spawnGroupNow?.(cp.respawnGroup);
     }

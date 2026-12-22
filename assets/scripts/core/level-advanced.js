@@ -543,12 +543,6 @@
     if (dirty.size) this._applyGroupTransforms(dirty);
   };
 
-  proto.stopAdvancedTriggers = function (group) {
-    const hit = trig => trig.targetGroup === group || trig.groups?.includes?.(group);
-    if (this._advFollows?.length) this._advFollows = this._advFollows.filter(f => !hit(f.trig));
-    if (this._keyframeAnims?.length) this._keyframeAnims = this._keyframeAnims.filter(a => !hit(a.trig) && a.target !== group);
-  };
-
   function naturalSpline(xs, ys) {
     const n = xs.length;
     const h = [];

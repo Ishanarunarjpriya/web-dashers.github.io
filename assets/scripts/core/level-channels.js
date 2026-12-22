@@ -100,12 +100,11 @@
       const apply = this._scene?._applyColorTriggerFn;
       if (apply) apply(trig);
       else if (colorManager?.triggerColor) {
-        colorManager.triggerColor(trig.index, trig.color, trig.duration, trig.copy, trig.opacity);
+        colorManager.triggerColor(trig.index, trig.color, trig.duration, trig.copy, trig.opacity, trig.uid);
         this.setChannelBlending(trig.index, !!trig.blending);
       }
     } else if (exec === "enterEffect") {
-      this._activeEnterEffect = trig.effect;
-      this._activeExitEffect = trig.effect;
+      this._setEnterEffect(trig);
     } else if (exec === "playerVis") {
       this.playerHidden = trig.hide;
     } else if (exec === "pulse") {

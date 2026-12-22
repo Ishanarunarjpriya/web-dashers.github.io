@@ -3471,6 +3471,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       141: 0xff00ff,
       1704: 0x00ff00,
       1751: 0xff00ff,
+      3027: 0x00cc00,
       3644: 0xff8c1a
     };
     return colororb[Number(gameObj?.padId ?? gameObj?.orbId)] ?? this._primaryColor();
@@ -4304,11 +4305,15 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     return above ? pEdge <= surfaceY + gamemodeAddition
                  : pEdge >= surfaceY - gamemodeAddition;
   }
+  _slopeTravel() {
+    if (this._platformerMode) return this._platformerFacingLeft ? -1 : 1;
+    return this._scene?._level?.direction < 0 ? -1 : 1;
+  }
   _slopeBackWallHit(gameObj, pieceWidth, playersY, surfaceY) {
     if (window.slopeBackWall === false) return false;
     const ty = gameObj.slopeType;
     if (ty === null || ty === undefined) return false;
-    if (!gameObj.gdWallOnLeft) return false;
+    if (!!gameObj.gdWallOnLeft !== this._slopeTravel() > 0) return false;
     const halfW = (gameObj.w || 0) / 2;
     const halfH = (gameObj.h || 0) / 2;
     if (!(halfW > 0) || !(halfH > 0)) return false;
@@ -4432,7 +4437,8 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     }
     const lineY = this._gdSlopeLineY(gameObj, pieceWidth);
     if (lineY === null) return none;
-    const uphill = (gameObj.hypoBy - gameObj.hypoAy) / (gameObj.hypoBx - gameObj.hypoAx) > 0;
+    const travel = this._slopeTravel();
+    const uphill = (gameObj.hypoBy - gameObj.hypoAy) / (gameObj.hypoBx - gameObj.hypoAx) * travel > 0;
     const isFloorTop = !gameObj.slopeSolidBelow;
     const slidingDown = upsideDown ? uphill : !uphill;
     const wasOnSlope = !!this._gdWasOnSlope;
@@ -4474,9 +4480,9 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     const flyer = ship || ufo || wave || this.p.isSwing;
     const holding = !!this.p.upKeyDown;
     if (upsideDown !== isFloorTop && flyer) {
-      if (ship && pieceWidth > maxX) return none;
+      if (ship && (travel > 0 ? pieceWidth > maxX : pieceWidth < minX)) return none;
       const heldShipHead = this._isHoldingShipHeadSlope(gameObj) && gameObj.getSlopeSurfaceY(pieceWidth) !== null;
-      const tangent = heldShipHead ? Math.tan(gameObj.getSlopeAngleRad()) * playerSpeed : null;
+      const tangent = heldShipHead ? Math.tan(gameObj.getSlopeAngleRad()) * playerSpeed * travel : null;
       let headStick = (slopeIntersection || slidingDown || !holding) ? 0 : (wasOnSlope ? 4 : 2);
       if (ship) {
         headStick = 0;
@@ -4532,7 +4538,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       collideBottom: upsideDown ? null : surfaceY,
       collideTop: upsideDown ? surfaceY : null,
       slopeAngle: wdAngle,
-      tangent: Math.tan(wdAngle) * tanSpeed,
+      tangent: Math.tan(wdAngle) * tanSpeed * travel,
       ride: true,
       keepYVelocity: risingFast ? this.p.yVelocity : null,
       noGround: flyer && holding && !slidingDown,
@@ -5999,6 +6005,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
               }
               _boostedThisStep = true;
               this._streak.breakPath();
+              if (gameObj.teleport) this._scene._applyTeleportSettings?.(this, this.p, gameObj.teleport, () => 180 - gameObj.teleport.rot + (gameObj.teleport.flipX ? 0 : 180));
               _teleportedThisStep = true;
               this._lastCollisionWorldY = targetY;
               break;
@@ -6368,6 +6375,16 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
               let _orbVel = 0;
               let _flipBefore = false;
               let _flipAfter = false;
+              if (_orbId === 3027) {
+                this._markActivatedOrbSprites(gameObj);
+                this._iconEffectBoostTrail = true;
+                this._scene._teleportFromOrb(this, gameObj);
+                _boostedThisStep = true;
+                _teleportedThisStep = true;
+                bestSlopeCandidate = null;
+                _slopeKillPending = false;
+                break;
+              }
               if (_orbId === 1594) {
                 this.flipGravity(!this.p.gravityFlipped);
                 this._syncOtherDualGravityForBlueBoost();
@@ -6474,6 +6491,8 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
           } else if (_isDash && !this.p.upKeyDown) {
             this._setDashHoldTicks(gameObj, 0);
           }
+        } else if (_colType === coinType && gameObj.collect) {
+          this._gameLayer._collectItem(gameObj);
         } else if (_colType === coinType) {
           if (window.noClip) continue;
           if (!this._isObjectActivated(gameObj)) {
@@ -6839,7 +6858,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       this.p.onCeiling = !!bestSlopeCandidate.onCeiling;
       if (bestSlopeCandidate.collideBottom !== null) this.p.collideBottom = bestSlopeCandidate.collideBottom;
       if (bestSlopeCandidate.collideTop !== null) this.p.collideTop = bestSlopeCandidate.collideTop;
-      this._onSlopeAngle = -this._foldSlopeAngle(bestSlopeCandidate.slopeAngle);
+      this._onSlopeAngle = -this._foldSlopeAngle(bestSlopeCandidate.slopeAngle) * this._slopeTravel();
       if (this.p.isWave) {
         this._rotation = this._onSlopeAngle;
       }

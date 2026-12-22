@@ -175,6 +175,7 @@ class PracticeMode {
       dualIsJumping: scene._state2?.isJumping,
       timestamp: Date.now()
     };
+    if (!fromObject) checkpoint.levelState = scene._level._snapshotTriggerState();
     this.checkpoints.push(checkpoint);
     if (fromObject) return checkpoint;
     scene._level?.gameEvent?.(60);
@@ -605,11 +606,15 @@ class GameScene extends UIScene {
     };
 
     const _onMenu = !this.game.registry.get("autoStartGame");
+    if (!_onMenu && !window.isEditor) this._audio.preloadTriggerAudio(this._level);
     const _bgGdId = _onMenu ? 1 : _resolveGdArtId("kA6", parseInt(window._backgroundId || "01", 10) || 1);
     window._backgroundId = String(_bgGdId).padStart(2, "0");
 
     const _groundRaw = _onMenu ? 1 : window.settingsMap?.["kA7"] ?? ((parseInt(window._groundId || "00", 10) || 0) + 1);
     window._groundId = getGroundTextureId(_groundRaw);
+
+    this._mg = null;
+    this._setMiddleground(_onMenu ? 0 : window.settingsMap?.["kA25"]);
 
     const _bgId = window._backgroundId;
     this._ensureBackgroundTexture(getBackgroundTextureIndex(_bgGdId), (bgKey) => {
@@ -998,7 +1003,8 @@ class GameScene extends UIScene {
       return;
     }
 
-    if (_0x34c21a) {
+    this._glitterWanted = !!_0x34c21a;
+    if (_0x34c21a && !this._bgEffectHidden) {
       this._glitterEmitter.start();
     } else {
       this._glitterEmitter.stop();
@@ -1748,6 +1754,7 @@ class GameScene extends UIScene {
     this._player2.setSwingVisible?.(false);
     this._player2.setSpiderVisible(false);
     this._player2.setRobotVisible(false);
+    this._glitterWanted = false;
     this._glitterEmitter.stop();
     let speedKey = parseInt(window.settingsMap["kA4"] || "0");
     if (speedKey == 0) {
@@ -2340,6 +2347,7 @@ class GameScene extends UIScene {
       tileY = ((tileY % this._bgMirrorTileHeight) + this._bgMirrorTileHeight) % this._bgMirrorTileHeight;
     }
     this._bg.tilePositionY = tileY;
+    this._updateMiddleground(mirrorDeltaX, mirrorP);
   }
   _applyCameraEdges() {
     const edges = this._level.cameraEdges;
@@ -2653,6 +2661,10 @@ class GameScene extends UIScene {
     this._stepBeastAnimations(deltaTime);
   }
   _applyArtChange(type, id) {
+    if (type === "middleground") {
+      this._setMiddleground(id);
+      return;
+    }
     if (type === "ground") {
       if (window._groundId === id) return;
       window._groundId = id;
@@ -2722,25 +2734,44 @@ class GameScene extends UIScene {
     }
   }
   _teleportPlayerFromTrigger(trig) {
-    const group = trig.targetGroup > 0 ? trig.targetGroup : trig.centerGroup;
-    if (!(group > 0)) return;
-    const center = this._level?._getGroupCenter?.(group);
-    if (!center) return;
-    const useSecondary = !!trig.p2 && this._isDual && !this._state2.isDead;
-    const state = useSecondary ? this._state2 : this._state;
-    const player = useSecondary ? this._player2 : this._player;
-    if (!useSecondary && !trig.usePlayerX) this._playerWorldX = center.cx;
-    if (!trig.usePlayerY) {
-      state.y = T - center.cy;
-      state.lastY = state.y;
+    const useSecondary = !!(trig.p2 || trig.touchedByP2) && this._isDual && !this._state2.isDead;
+    this._teleportPlayer(useSecondary ? this._player2 : this._player, trig);
+  }
+  _teleportFromOrb(player, orb) {
+    this._teleportPlayer(player, { ...orb.teleport, x: orb.x, y: orb.y }, true);
+  }
+  _teleportPlayer(player, settings, inCollision = false) {
+    const state = player.p;
+    const primary = player === this._player;
+    const level = this._level;
+    const group = settings.targetGroup > 0 ? settings.targetGroup : settings.centerGroup;
+    const sideways = !!this._inSidewaysStep;
+    if (sideways) this._swapSidewaysFrame();
+    if (group > 0) {
+      const center = level._getGroupCenter(group);
+      let x = center.cx;
+      let y = T - center.cy;
+      if (settings.saveOffset) {
+        x += this._playerWorldX - settings.x;
+        y += state.y - settings.y;
+      }
+      if (primary && !settings.usePlayerX) this._playerWorldX = x;
+      if (!settings.usePlayerY) {
+        state.y = y;
+        state.lastY = y;
+      }
+      state.onGround = false;
+      state.onCeiling = false;
+      player._streak?.breakPath?.();
     }
-    state.onGround = false;
-    state.onCeiling = false;
-    if (trig.gravityMode > 0 && trig.gravityMode < 4) {
-      const flipped = trig.gravityMode === 1 ? false : trig.gravityMode === 2 ? true : !state.gravityFlipped;
-      if (!!state.gravityFlipped !== flipped) player.flipGravity(flipped);
-    }
-    player.checkCollisions(this._playerWorldX - centerX);
+    if (sideways) this._swapSidewaysFrame();
+    this._applyTeleportSettings(player, state, settings, () => level._teleportAngle(settings, group));
+    if (!inCollision && group > 0) player.checkCollisions(this._playerWorldX - centerX);
+  }
+  _setBgEffectHidden(hidden) {
+    this._bgEffectHidden = hidden;
+    if (hidden) this._glitterEmitter?.stop();
+    else if (this._glitterWanted) this._glitterEmitter?.start();
   }
   _enforceDisabledControls() {
     const level = this._level;
@@ -2818,7 +2849,7 @@ class GameScene extends UIScene {
     for (const obj of this.children.list) {
       if (obj.depth >= 59 || lowDepthUi.includes(obj)) {
         obj.cameraFilter = only(this._uiCamera);
-      } else if (obj.depth <= -10) {
+      } else if (obj.depth <= -10 || obj._mgLayer) {
         obj.cameraFilter = only(separateBackground ? this._bgCamera : main);
       } else if (split && levelContainers.includes(obj)) {
         obj.cameraFilter = only(this._lowCamera) & only(main) & only(this._highCamera);
@@ -3180,6 +3211,7 @@ class GameScene extends UIScene {
         this._slideIn = false;
         this._deltaBuffer = 0;
         this._playerWorldX = 0;
+        this._applySpawnGroup();
         this._player._lastCollisionWorldX = null;
         this._player._lastCollisionWorldY = null;
         if (this._player2) {
@@ -3555,7 +3587,7 @@ class GameScene extends UIScene {
         let playerX = this._playerWorldX;
         if (!this._applyColorTriggerFn) {
           this._applyColorTriggerFn = (colorTrigger) => {
-          this._colorManager.triggerColor(colorTrigger.index, colorTrigger.color, colorTrigger.duration, colorTrigger.copy, colorTrigger.opacity);
+          this._colorManager.triggerColor(colorTrigger.index, colorTrigger.color, colorTrigger.duration, colorTrigger.copy, colorTrigger.opacity, colorTrigger.uid);
           this._level.setChannelBlending?.(colorTrigger.index, !!colorTrigger.blending);
           if (colorTrigger.tintGround) {
             this._colorManager.triggerColor(gs, colorTrigger.color, colorTrigger.duration, colorTrigger.copy);

@@ -78,7 +78,7 @@ class AudioManager {
     this._pendingOnlineSongFadeDuration = null;
   }
   _effectiveVolume() {
-    return this._userMusicVol * 0.8;
+    return this._userMusicVol * 0.8 * (this._levelScale ?? 1);
   }
   get musicPlaying() {
     return !!this._pendingMusicLoadKey || !!this._pendingOnlineSongLoadKey || this.isplaying();
@@ -431,11 +431,13 @@ class AudioManager {
     return this._music != null && this._music.isPlaying != false;
   }
   pauseMusic() {
+    this.pauseTriggerAudio();
     if (this._music && this._music.isPlaying) {
       this._music.pause();
     }
   }
   resumeMusic() {
+    this.resumeTriggerAudio();
     if (this._music && this._music.isPaused) {
       this._music.resume();
     }
@@ -558,122 +560,36 @@ class AudioManager {
     }
     return cache.exists(numeric) ? numeric : null;
   }
-  _triggerVolume(scale) {
-    const value = Number(scale);
-    return Math.max(0, Math.min(2, Number.isFinite(value) ? value : 1));
-  }
-  playSongTrigger(trig) {
-    const key = this._resolveTriggerSound("song", trig?.soundId);
-    if (!key) return;
-    this.stopSongTrigger();
-    if (this._music) {
-      this._music.stop();
-      this._musicPlaying = false;
+  async preloadTriggerAudio(level) {
+    const context = this._scene?.sound?.context;
+    const cache = this._scene?.cache?.audio;
+    if (!context || !cache || !level?._genericTriggers) return;
+    const wanted = new Map();
+    for (const trig of level._genericTriggers) {
+      if ((trig.kind !== "sfx" && trig.kind !== "song") || !(trig.soundId > 0)) continue;
+      if (this._resolveTriggerSound(trig.kind, trig.soundId)) continue;
+      wanted.set(trig.kind + "_" + trig.soundId, trig);
     }
-    const sound = this._scene.sound.add(key, {
-      loop: !!trig.loop,
-      volume: 0
-    });
-    sound.play();
-    if (trig.start > 0) sound.seek = trig.start;
-    sound.setRate(Math.max(0.1, trig.speed || 1));
-    const target = this._triggerVolume(trig.volume) * this._effectiveVolume();
-    if (trig.fadeIn > 0) {
-      this._scene.tweens.add({ targets: sound, volume: target, duration: trig.fadeIn * 1000 });
-    } else {
-      sound.setVolume(target);
-    }
-    this._triggerSong = sound;
-    this._triggerSongEnd = trig.end > 0 ? trig.end : 0;
-  }
-  stopSongTrigger() {
-    this._triggerSongEnd = 0;
-    if (!this._triggerSong) return;
-    const sound = this._triggerSong;
-    this._triggerSong = null;
-    try { sound.stop(); } catch (err) {}
-    try { sound.destroy(); } catch (err) {}
-  }
-  _stepTriggerSong() {
-    if (!this._triggerSong || !this._triggerSongEnd) return;
-    if ((this._triggerSong.seek || 0) >= this._triggerSongEnd) this.stopSongTrigger();
-  }
-  editSongTrigger(trig) {
-    const sound = this._triggerSong;
-    if (!sound || !trig) return;
-    const target = this._triggerVolume(trig.volume) * this._effectiveVolume();
-    sound.setRate(Math.max(0.1, trig.speed || 1));
-    if (trig.fadeIn > 0) {
-      this._scene.tweens.add({ targets: sound, volume: target, duration: trig.fadeIn * 1000 });
-    } else {
-      sound.setVolume(target);
-    }
-    if (trig.start > 0) sound.seek = trig.start;
-    this._triggerSongEnd = trig.end > 0 ? trig.end : 0;
-    if (trig.fadeOut > 0) {
-      const song = sound;
-      this._scene.tweens.add({
-        targets: song,
-        volume: 0,
-        duration: trig.fadeOut * 1000,
-        onComplete: () => {
-          if (this._triggerSong === song) this.stopSongTrigger();
+    const queue = [...wanted.entries()];
+    const loadNext = async () => {
+      while (queue.length && this._scene?._level === level) {
+        const [key, trig] = queue.shift();
+        try {
+          let data = await window.SongDB.load(trig.kind === "sfx" ? key : trig.soundId);
+          if (!data) {
+            if (trig.kind === "song") continue;
+            const response = await window.fetchGdAudio(`https://geometrydashfiles.b-cdn.net/sfx/s${trig.soundId}.ogg`);
+            data = await response.arrayBuffer();
+            window.SongDB.save(key, data).catch(() => {});
+          }
+          const decoded = await context.decodeAudioData(data.slice(0));
+          if (!cache.exists(key)) cache.add(key, decoded);
+        } catch (err) {
+          console.warn("Trigger sound unavailable", key, err);
         }
-      });
-    }
-  }
-  playSfxTrigger(trig) {
-    const key = this._resolveTriggerSound("sfx", trig?.soundId);
-    if (!key) return;
-    const sound = this._scene.sound.add(key);
-    const sfxVolume = Number(this._scene?._sfxVolume ?? localStorage.getItem("userSfxVol") ?? 1);
-    sound.play({
-      volume: this._triggerVolume(trig.volume) * (Number.isFinite(sfxVolume) ? sfxVolume : 1),
-      rate: Math.max(0.1, trig.speed || 1),
-      detune: (trig.pitch || 0) * 100,
-      loop: !!trig.loop,
-      seek: trig.start || 0
-    });
-    const channels = this._triggerSfx || (this._triggerSfx = new Map());
-    const id = String(trig.soundId ?? 0);
-    const entry = channels.get(id) || [];
-    entry.push(sound);
-    channels.set(id, entry);
-    sound.once("complete", () => {
-      const index = entry.indexOf(sound);
-      if (index >= 0) entry.splice(index, 1);
-      try { sound.destroy(); } catch (err) {}
-    });
-  }
-  editSfxTrigger(trig) {
-    const entry = this._triggerSfx?.get(String(trig?.soundId ?? 0));
-    if (!entry || !entry.length) return;
-    const sfxVolume = Number(this._scene?._sfxVolume ?? localStorage.getItem("userSfxVol") ?? 1);
-    const target = this._triggerVolume(trig.volume) * (Number.isFinite(sfxVolume) ? sfxVolume : 1);
-    for (const sound of entry.slice()) {
-      sound.setRate(Math.max(0.1, trig.speed || 1));
-      if (trig.fadeOut > 0) {
-        this._scene.tweens.add({
-          targets: sound,
-          volume: 0,
-          duration: trig.fadeOut * 1000,
-          onComplete: () => { try { sound.stop(); } catch (err) {} }
-        });
-      } else {
-        sound.setVolume(target);
       }
-    }
-  }
-  stopTriggerChannels() {
-    this.stopSongTrigger();
-    if (!this._triggerSfx) return;
-    for (const entry of this._triggerSfx.values()) {
-      for (const sound of entry) {
-        try { sound.stop(); } catch (err) {}
-        try { sound.destroy(); } catch (err) {}
-      }
-      entry.length = 0;
-    }
+    };
+    await Promise.all(Array.from({ length: 4 }, loadNext));
   }
   _setupAnalyser() {
     const audioContext = this._scene.sound.context;
@@ -686,7 +602,7 @@ class AudioManager {
     }
   }
   _ensureCorrectMusicMode() {
-    if (this._triggerSong) return;
+    if (this._songVoices?.get(0)?.started) return;
     if (this._scene?._practiceMusicSyncChangePendingUntilRestart) return;
     if (this._pendingMusicLoadKey || this._pendingOnlineSongLoadKey) return;
     if (!this._music) return;
@@ -700,7 +616,7 @@ class AudioManager {
     }
   }
   update(timeSeconds) {
-    this._stepTriggerSong();
+    this._stepTriggerAudio(timeSeconds);
     if (!this._meteringEnabled || !this._analyser) {
       return;
     }

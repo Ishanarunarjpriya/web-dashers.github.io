@@ -21,6 +21,12 @@
     2899: "options",
     3029: "changeBackground",
     3030: "changeGround",
+    3031: "changeMiddleground",
+    2999: "middleground",
+    3608: "spawnParticle",
+    3640: "state",
+    1818: "bgEffect",
+    1819: "bgEffect",
     2904: "shader",
     2910: "shader",
     2911: "shader",
@@ -217,8 +223,20 @@
     } else if (kind === "shader") {
       trig.objectId = levelObj.id;
       this._parseShaderTrigger(trig, raw);
-    } else if (kind === "changeBackground" || kind === "changeGround") {
+    } else if (kind === "changeBackground" || kind === "changeGround" || kind === "changeMiddleground") {
       trig.artId = rawInt(raw, 533);
+    } else if (kind === "spawnParticle") {
+      this._parseSpawnParticle(trig, raw);
+    } else if (kind === "bgEffect") {
+      trig.hide = String(levelObj.id) === "1819";
+    } else if (kind === "state") {
+      trig.multiTrigger = true;
+    } else if (kind === "middleground") {
+      trig.offsetY = rawFloat(raw, 29) * 2;
+      trig.duration = Math.max(0, rawFloat(raw, 10));
+      trig.easingType = rawInt(raw, 30);
+      const rate = rawFloat(raw, 85);
+      trig.easingRate = rate > 0 ? rate : 2;
     } else if (kind === "options") {
       trig.hideGround = rawInt(raw, 161);
       trig.hideP1 = rawInt(raw, 162);
@@ -306,24 +324,10 @@
       trig.p1 = rawBool(raw, 138) || !rawBool(raw, 200);
       trig.p2 = !rawBool(raw, 138) || rawBool(raw, 200);
     } else if (kind === "teleport") {
-      trig.gravityMode = rawInt(raw, 354);
+      Object.assign(trig, this._parseTeleportSettings(raw));
       trig.teleportY = rawValue(raw, 54) !== undefined ? rawFloat(raw, 54) : null;
-      trig.usePlayerX = rawBool(raw, 352);
-      trig.usePlayerY = rawBool(raw, 353);
-      trig.noEffects = rawBool(raw, 443);
     } else if (kind === "song" || kind === "sfx" || kind === "editSong" || kind === "editSfx") {
-      trig.soundId = rawInt(raw, 392);
-      trig.volume = Math.max(0, Math.min(2, rawFloat(raw, 406, 1)));
-      trig.speed = Math.pow(2, rawInt(raw, 404) / 12);
-      trig.pitch = rawInt(raw, 405);
-      trig.loop = rawBool(raw, 414);
-      trig.prep = rawBool(raw, 399);
-      trig.loadPrep = rawBool(raw, 400);
-      trig.trackId = rawInt(raw, 432);
-      trig.start = Math.max(0, rawInt(raw, 408) / 1000);
-      trig.fadeIn = Math.max(0, rawInt(raw, 409) / 1000);
-      trig.end = Math.max(0, rawInt(raw, 410) / 1000);
-      trig.fadeOut = Math.max(0, rawInt(raw, 411) / 1000);
+      this._parseAudioTrigger(raw, trig);
     } else if (kind === "bgSpeed") {
       trig.modX = rawArtSpeed(raw, ART_SPEED_X_KEY, 0.1);
       trig.modY = rawArtSpeed(raw, ART_SPEED_Y_KEY, 0.1);
@@ -477,6 +481,8 @@
     this._genericTriggerIdx = 0;
     this._genericFired = new Set();
     this._genericTouching = new Map();
+    this._collectedItems = new Set();
+    this._syncCollected?.();
     this._sequenceStates = new Map();
     this._activeScaleTweens = [];
     this._activeTimeEvents = [];
@@ -510,8 +516,10 @@
     this.bgSpeedModY = 0.1;
     this.mgSpeedModX = 0.3;
     this.mgSpeedModY = 0.5;
+    this._scene?._setBgEffectHidden?.(false);
+    this._mgOffsetY = 0;
+    this._mgOffsetTween = null;
     this._scene?._applyArtSpeedChange?.("background", 0.1, 0.1);
-    this._preppedSong = null;
     this._directionDirty = false;
     this._reverseIdx = -1;
     this._scene?._audio?.stopTriggerChannels?.();
@@ -522,6 +530,7 @@
     if (this._initialArt) {
       this._scene?._applyArtChange?.("background", this._initialArt.background);
       this._scene?._applyArtChange?.("ground", this._initialArt.ground);
+      this._scene?._applyArtChange?.("middleground", this._initialArt.middleground);
       this._initialArt = null;
     }
     const keptTimers = {};
@@ -641,7 +650,7 @@
   };
 
   proto._releaseMultiTouchTriggers = function (playerX, playerY, player2Y) {
-    const lists = this._getLegacyTriggerLists();
+    const lists = [...this._getLegacyTriggerLists(), this._rotateTriggers, this._pulseTriggers];
     let total = 0;
     for (const list of lists) total += Array.isArray(list) ? list.length : 0;
     if (this._multiTouchLegacyTotal !== total) {
@@ -765,10 +774,19 @@
       if (trig.mode !== 1 && trig.applyY) this.gameplayOffsetY = trig.offsetY;
     } else if (kind === "shader") {
       this._fireShaderTrigger(trig);
-    } else if (kind === "changeBackground" || kind === "changeGround") {
-      if (trig.artId <= 0) return;
-      if (!this._initialArt) this._initialArt = { background: window._backgroundId, ground: window._groundId };
-      if (kind === "changeBackground") this._scene?._applyArtChange?.("background", String(trig.artId).padStart(2, "0"));
+    } else if (kind === "spawnParticle") {
+      this._fireSpawnParticle(trig);
+    } else if (kind === "state") {
+      this._spawnGroupNow(trig.targetGroup);
+    } else if (kind === "bgEffect") {
+      this._scene?._setBgEffectHidden?.(trig.hide);
+    } else if (kind === "middleground") {
+      this._fireMiddlegroundTrigger(trig);
+    } else if (kind === "changeBackground" || kind === "changeGround" || kind === "changeMiddleground") {
+      if (trig.artId <= 0 && kind !== "changeMiddleground") return;
+      if (!this._initialArt) this._initialArt = { background: window._backgroundId, ground: window._groundId, middleground: this._scene?._mg?.id || 0 };
+      if (kind === "changeMiddleground") this._scene?._applyArtChange?.("middleground", trig.artId);
+      else if (kind === "changeBackground") this._scene?._applyArtChange?.("background", String(trig.artId).padStart(2, "0"));
       else this._scene?._applyArtChange?.("ground", getGroundTextureId(trig.artId));
     } else if (kind === "options") {
       if (trig.hideGround) this.groundHidden = trig.hideGround === 1;
@@ -847,11 +865,7 @@
     } else if (kind === "teleport") {
       this._scene?._teleportPlayerFromTrigger?.(trig);
     } else if (kind === "song") {
-      if (trig.prep) this._preppedSong = trig;
-      else if (trig.loadPrep) {
-        if (this._preppedSong) this._scene?._audio?.playSongTrigger?.(this._preppedSong);
-        this._preppedSong = null;
-      } else this._scene?._audio?.playSongTrigger?.(trig);
+      this._scene?._audio?.playSongTrigger?.(trig);
     } else if (kind === "sfx") {
       this._scene?._audio?.playSfxTrigger?.(trig);
     } else if (kind === "editSong") {
@@ -1150,7 +1164,11 @@
       const wasInside = this._genericTouching.get(key) === true;
       if (inside === wasInside) continue;
       this._genericTouching.set(key, inside);
-      if (!inside) continue;
+      if (!inside) {
+        if (trig.kind === "state" && !this._genericTouching.get(trig.uid * 2 + 1 - playerSlot) && this._isTriggerSaveObjectLive(trig.uid)) this._spawnGroupNow(trig.centerGroup);
+        continue;
+      }
+      if (trig.kind === "state" && this._genericTouching.get(trig.uid * 2 + 1 - playerSlot)) continue;
       if (!trig.multiTrigger) {
         if (this._genericFired.has(trig.uid)) continue;
         this._genericFired.add(trig.uid);
@@ -1163,6 +1181,10 @@
     const triggers = this._genericTriggers;
     const dt = rawDt * (this.timeWarp || 1);
     this._levelTime += dt;
+    if (playerY !== null) {
+      this._checkTouchEffectTriggers(playerX, Number(playerY) || 0);
+      if (player2Y !== null && player2Y !== undefined) this._checkTouchEffectTriggers(playerX, Number(player2Y) || 0);
+    }
     this.updateCounterLabels?.();
     this.updateParticleObjects?.();
     this.updateAreaEffects?.(dt);
@@ -1220,6 +1242,7 @@
     this._stepTimers(dt, rawDt);
     this._stepScaleTweens(dt);
     this._stepCameraOffsetTweens(dt);
+    this._stepMiddleground(dt);
     this.updateAdvancedTriggers?.(dt);
     this.stepTriggerChannels?.(colorManager);
     this.updateGradients?.();
