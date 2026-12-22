@@ -110,6 +110,74 @@
                 }
                 return songInfoPending[id].then(function (r) { return songInfoResponse(r.text, r.status); });
             }
+            var GD_PAGES = /(getGJLevels21|downloadGJLevel22|getGJSongInfo|getGJDailyLevel)\.php/;
+            var WISP_SERVERS = [
+                "wss://wisp.freewisp.org/"
+            ];
+            var wispIndex = 0;
+            var wispSession = null;
+            var wispLoading = null;
+            var wispUntil = 0;
+            function loadWisp() {
+                if (!wispLoading) {
+                    wispLoading = new Promise(function (resolve, reject) {
+                        var script = document.createElement("script");
+                        script.src = "https://cdn.jsdelivr.net/npm/libcurl.js@0.7.5/libcurl_full.js";
+                        script.integrity = "sha384-3tdG8O0pBzLL/H5gcrzmrzTwUw8EXM6vr2qszHS0OBDWH6jFWCEVlK/QZREme5D8";
+                        script.crossOrigin = "anonymous";
+                        script.onload = resolve;
+                        script.onerror = function () { script.remove(); reject(new Error("Wisp client unavailable")); };
+                        document.head.appendChild(script);
+                    }).then(function () {
+                        return libcurl.load_wasm();
+                    }).then(function () {
+                        useWispServer(0);
+                    }).catch(function (err) {
+                        wispLoading = null;
+                        throw err;
+                    });
+                }
+                return wispLoading;
+            }
+            function useWispServer(index) {
+                wispIndex = index % WISP_SERVERS.length;
+                libcurl.set_websocket(WISP_SERVERS[wispIndex]);
+                wispSession = new libcurl.HTTPSession();
+            }
+            function wispRequest(page, body) {
+                var timer;
+                var timeout = new Promise(function (_, reject) {
+                    timer = setTimeout(function () { reject(new Error("Wisp timed out")); }, 15000);
+                });
+                var request = wispSession.fetch("https://www.boomlings.com/database/" + page, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": " " },
+                    body: body
+                }).then(function (res) {
+                    return res.text().then(function (text) {
+                        if (!res.ok || isBlockPage(text)) throw new Error("GD refused the Wisp request");
+                        return text;
+                    });
+                });
+                return Promise.race([request, timeout]).finally(function () { clearTimeout(timer); });
+            }
+            function viaWisp(page, body) {
+                var tries = 0;
+                function attempt() {
+                    var index = wispIndex;
+                    return wispRequest(page, body).catch(function (err) {
+                        if (index === wispIndex) useWispServer(index + 1);
+                        if (++tries >= WISP_SERVERS.length) throw err;
+                        return attempt();
+                    });
+                }
+                return loadWisp().then(attempt).then(function (text) {
+                    wispUntil = Date.now() + 300000;
+                    activeIndex = 0;
+                    window._gdProxyUrl = GD_PROXY_HOSTS[0];
+                    return new Response(text, { status: 200, headers: { "Content-Type": "text/plain" } });
+                });
+            }
             window.fetch = function (input, init) {
                 var isRequestObj = (typeof Request !== "undefined") && (input instanceof Request);
                 var url = isRequestObj ? input.url : input;
@@ -123,11 +191,12 @@
                 var attempts = 0;
                 var lastError = null;
                 var isAudio = url.indexOf("/audio-proxy?") !== -1;
+                var maxAttempts = !isAudio && Date.now() < wispUntil ? 1 : GD_PROXY_HOSTS.length;
                 function tryHost(hostIndex) {
                     var host = GD_PROXY_HOSTS[hostIndex];
                     var attemptUrl = withHost(url, oldHost, host);
                     var attemptInput = isRequestObj ? new Request(attemptUrl, input) : attemptUrl;
-                    var canRetry = attempts < GD_PROXY_HOSTS.length - 1;
+                    var canRetry = attempts < maxAttempts - 1;
                     function next() {
                         attempts++;
                         return tryHost((hostIndex + 1) % GD_PROXY_HOSTS.length);
@@ -155,7 +224,7 @@
                         });
                     }, function (err) {
                         lastError = err;
-                        if (attempts < GD_PROXY_HOSTS.length - 1) {
+                        if (canRetry) {
                             attempts++;
                             var nextIndex = (hostIndex + 1) % GD_PROXY_HOSTS.length;
                             return tryHost(nextIndex);
@@ -163,11 +232,27 @@
                         throw lastError;
                     });
                 }
+                function load() {
+                    var pageMatch = GD_PAGES.exec(decodeURIComponent(url));
+                    var body = !isRequestObj && init && typeof init.body === "string" ? init.body : null;
+                    var canUseWisp = !isAudio && pageMatch && body !== null;
+                    return tryHost(activeIndex).then(function (res) {
+                        if (res.ok || !canUseWisp) return res;
+                        return viaWisp(pageMatch[0], body).catch(function (err) {
+                            console.warn("Wisp fallback failed", err);
+                            wispUntil = 0;
+                            return res;
+                        });
+                    }, function (err) {
+                        if (!canUseWisp) throw err;
+                        return viaWisp(pageMatch[0], body).catch(function () { wispUntil = 0; throw err; });
+                    });
+                }
                 if (activeIndex !== 0 && Date.now() - fallbackSince > 300000) activeIndex = 0;
                 var songBody = !isRequestObj && init && typeof init.body === "string" && url.indexOf("getGJSongInfo.php") !== -1 ? init.body : null;
                 var songMatch = songBody && /(?:^|&)songID=(\d+)/.exec(songBody);
-                if (songMatch) return cachedSongInfo(songMatch[1], function () { return tryHost(activeIndex); });
-                return tryHost(activeIndex);
+                if (songMatch) return cachedSongInfo(songMatch[1], load);
+                return load();
             };
         })();
     </script>
