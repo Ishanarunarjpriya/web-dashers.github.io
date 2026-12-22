@@ -88,7 +88,7 @@
       const emitter = scene.add.particles(0, 0, info.atlas, config);
       emitter._gd = this;
       const container = this.sprite.parentContainer;
-      if (container) container.addAt(emitter, container.getIndex(this.sprite) + 1);
+      if (container) container.addAt(emitter, container.getIndex(this.sprite.anchor || this.sprite) + 1);
       else emitter.setDepth(this.sprite.depth);
       this.frameWidth = Math.max(1, scene.textures.getFrame(info.atlas, info.frame)?.realWidth || 32);
       this.emitter = emitter;
@@ -268,13 +268,52 @@
         this.emitter.killAll();
         this.started = false;
       }
-      if (active && !this.emitter.emitting && !(this.started && this.cfg.duration > 0)) {
+      if (active && this.cfg.duration === 0) {
+        if (!this.started) this.emitter.explode(this.cfg.emission < 0 ? Math.max(1, this.cfg.maxParticles | 0) : 1, this.emitter.particleX || 0, this.emitter.particleY || 0);
+        this.started = true;
+      } else if (active && !this.emitter.emitting && !(this.started && this.cfg.duration > 0)) {
         this.emitter.start();
         if (this.quickStart && !this.started) this.emitter.fastForward(Math.max(0.01, this.cfg.life + this.cfg.lifeVar) * 1000);
         this.started = true;
       } else if (!active && this.emitter.emitting) {
         this.emitter.stop();
       }
+    }
+
+    spawnAt(x, y, rotation, scale) {
+      const source = this.sprite;
+      const sprite = {
+        x, y,
+        rotation: (source.rotation || 0) + rotation,
+        scaleX: (source.scaleX || 1) * scale,
+        scaleY: (source.scaleY || 1) * scale,
+        alpha: source.alpha,
+        tintTopLeft: source.tintTopLeft,
+        depth: source.depth,
+        parentContainer: source.parentContainer,
+        visible: true
+      };
+      if (sprite.parentContainer) sprite.anchor = source;
+      const copy = Object.assign(Object.create(GDParticleSystem.prototype), this, {
+        sprite,
+        cfg: this.cfg.duration < 0 ? { ...this.cfg, duration: 0 } : this.cfg,
+        emitter: null,
+        started: false,
+        triggered: true,
+        restartPending: false,
+        _node: null,
+        _objColor: null
+      });
+      (this.level._spawnedParticles ||= []).push(copy);
+    }
+
+    finished() {
+      return this.started && this.emitter && !this.emitter.emitting && this.emitter.getAliveParticleCount() === 0;
+    }
+
+    destroy() {
+      this.emitter?.destroy();
+      this.emitter = null;
     }
 
     activate() {
@@ -312,10 +351,20 @@
   proto.updateParticleObjects = function () {
     if (!this._particleObjects) return;
     for (const system of this._particleObjects) system.update();
+    if (this._spawnedParticles?.length) {
+      this._spawnedParticles = this._spawnedParticles.filter(system => {
+        system.update();
+        if (!system.finished()) return true;
+        system.destroy();
+        return false;
+      });
+    }
   };
 
   proto.resetParticleObjects = function () {
     if (!this._particleObjects) return;
     for (const system of this._particleObjects) system.reset();
+    for (const system of this._spawnedParticles || []) system.destroy();
+    this._spawnedParticles = [];
   };
 })();

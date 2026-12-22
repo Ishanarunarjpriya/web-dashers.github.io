@@ -267,8 +267,21 @@ class ColorManager {
       hold,
       fadeOut,
       total: Math.max(0.01, fadeIn + hold + fadeOut),
-      elapsed: 0
+      elapsed: 0,
+      uid: pulse.uid
     });
+  }
+  controlTriggers(uids, command) {
+    if (command === 0) {
+      this._pulses = this._pulses.filter(p => !uids.has(p.uid));
+      for (const actions of [this._actions, this._opacityActions]) {
+        for (const index in actions) if (uids.has(actions[index].uid)) delete actions[index];
+      }
+      return;
+    }
+    for (const entry of [...this._pulses, ...Object.values(this._actions), ...Object.values(this._opacityActions)]) {
+      if (uids.has(entry.uid)) entry.paused = command === 1;
+    }
   }
   clearPulses() {
     this._pulses = [];
@@ -300,7 +313,7 @@ class ColorManager {
   _resolveCopy(copy, depth) {
     return applyChannelHsv(this.getColor(copy.source, depth + 1), copy.hsv);
   }
-  triggerColor(index, newColor, duration, copy = null, opacity = undefined) {
+  triggerColor(index, newColor, duration, copy = null, opacity = undefined, uid = undefined) {
     this._coloredChannels.add(String(index));
     if (Number.isFinite(opacity)) {
       const to = Math.max(0, Math.min(1, opacity));
@@ -308,7 +321,7 @@ class ColorManager {
         this._opacity[index] = to;
         delete this._opacityActions[index];
       } else {
-        this._opacityActions[index] = { from: this.getOpacity(index), to, duration, elapsed: 0 };
+        this._opacityActions[index] = { from: this.getOpacity(index), to, duration, elapsed: 0, uid };
       }
     }
     let oldColor = {
@@ -323,6 +336,7 @@ class ColorManager {
     const target = hasCopy ? this._resolveCopy(copy, 0) : newColor;
     const action = new TriggerStepper(oldColor, target, duration);
     action.copy = hasCopy ? this._copies[index] : null;
+    action.uid = uid;
     this._actions[index] = action;
     if (duration <= 0) {
       this._colors[index] = {
@@ -334,12 +348,14 @@ class ColorManager {
     if (this._pulses.length) {
       for (let i = this._pulses.length - 1; i >= 0; i--) {
         const p = this._pulses[i];
+        if (p.paused) continue;
         p.elapsed += timeMillis;
         if (p.elapsed >= p.total) this._pulses.splice(i, 1);
       }
     }
     for (let opIndex in this._opacityActions) {
       const op = this._opacityActions[opIndex];
+      if (op.paused) continue;
       op.elapsed += timeMillis;
       const t = Math.min(op.elapsed / op.duration, 1);
       this._opacity[opIndex] = op.from + (op.to - op.from) * t;
@@ -347,6 +363,7 @@ class ColorManager {
     }
     for (let actionIndex in this._actions) {
       let action = this._actions[actionIndex];
+      if (action.paused) continue;
       if (action.copy) action.to = this._resolveCopy(action.copy, 0);
       action.step(timeMillis);
       this._colors[actionIndex] = {

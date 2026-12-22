@@ -15500,7 +15500,7 @@ window.allobjects = function() {
     "z": 0,
     "gridW": 2,
     "gridH": 1,
-    "textSize": 55
+    "textSize": 64
   },
   "915": {
     "can_color": false,
@@ -27935,6 +27935,34 @@ window.allobjects = function() {
   "1614": {
     "type": "coin",
     "can_color": true,
+    "children": [
+      {
+        "frame": "smallCoin_01_color_001.png",
+        "localDy": 0,
+        "tint": 65280,
+        "z": 1,
+        "animFrames": [
+          "smallCoin_01_color_001.png",
+          "smallCoin_02_color_001.png",
+          "smallCoin_03_color_001.png",
+          "smallCoin_04_color_001.png"
+        ],
+        "animInterval": 100
+      },
+      {
+        "frame": "smallCoin_01_highlight_001.png",
+        "localDy": 0,
+        "Cant_Color": true,
+        "z": 2,
+        "animFrames": [
+          "smallCoin_01_highlight_001.png",
+          "smallCoin_02_highlight_001.png",
+          "smallCoin_03_highlight_001.png",
+          "smallCoin_04_highlight_001.png"
+        ],
+        "animInterval": 100
+      }
+    ],
     "default_base_color_channel": 1,
     "default_detail_color_channel": 1010,
     "frame": "smallCoin_01_001.png",
@@ -34236,6 +34264,7 @@ window.allobjects = function() {
     "editorFrame": "edit_eStaticBtn_001.png"
   },
   "1915": {
+    "enterEffect": 12,
     "can_color": false,
     "default_base_color_channel": 0,
     "frame": "edit_eeNone2Btn_001.png",
