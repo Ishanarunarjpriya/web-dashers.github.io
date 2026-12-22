@@ -565,6 +565,7 @@
     const col = new Collider(jumpRingType, levelObj.x * 2, levelObj.y * 2, size, size, 0);
     col.orbId = 3643;
     col.multiActivate = rawBool(raw, 99);
+    col.noMultiActivate = rawBool(raw, 444);
     col.toggleGroup = rawInt(raw, 51);
     col.toggleActivate = rawBool(raw, 56);
     col.claimTouch = rawBool(raw, 445);

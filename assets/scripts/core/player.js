@@ -680,6 +680,7 @@ class PlayerObject {
     this._lastCollisionWorldX = null;
     this._lastCollisionWorldY = null;
     this._touchingOrbObjects = new Set();
+    this._multiContacts = new Set();
     this._ignoreTeleportUntilClear = false;
     this._invertPlayerColors = false;
     this._deathBurstEmitter = null;
@@ -793,6 +794,18 @@ class PlayerObject {
   _usesIndependentActivation(gameObj) {
     const type = String(gameObj?.type || "");
     return type.startsWith("portal_") || type === speedType || type === "speed" || type === jumpRingType;
+  }
+  _canMultiActivate(gameObj) {
+    gameObj = gameObj._sidewaysSource || gameObj;
+    return this._scene._player?._platformerMode ? !gameObj.noMultiActivate : !!gameObj.multiActivate;
+  }
+  _rearmLeftObjects(contacts) {
+    for (const gameObj of this._multiContacts) {
+      if (contacts.has(gameObj)) continue;
+      this._setObjectActivated(gameObj, false);
+      this._setDashHoldTicks(gameObj, 0);
+    }
+    this._multiContacts = contacts;
   }
   _isObjectActivated(gameObj) {
     if (!gameObj) return false;
@@ -3676,6 +3689,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
       return;
     }
     this._touchingOrbObjects.clear();
+    this._multiContacts.clear();
     this.p.isDead = true;
     this._iconEffectBoostTrail = false;
     this._shipFireSprite?.setVisible(false);
@@ -5155,7 +5169,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     const nearbyObjects = this._gameLayer?.getNearbySectionObjects?.(playerWorldX) || [];
 
     for (const gameObj of nearbyObjects) {
-      if (!gameObj || gameObj.type !== jumpRingType || (!gameObj.multiActivate && this._isObjectActivated(gameObj))) continue;
+      if (!gameObj || gameObj.type !== jumpRingType || (!this._canMultiActivate(gameObj) && this._isObjectActivated(gameObj))) continue;
       if (gameObj.orbId === 3643 && !gameObj.claimTouch) continue;
 
       const hasCircleHitbox = gameObj.hitbox_radius !== undefined && gameObj.hitbox_radius !== null;
@@ -5880,6 +5894,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     }
     const _stepDashPress = this.p.isDashing ? Math.abs(this.p.dashYVelocity || 0) : 0;
     const _currentOrbTouches = new Set();
+    const _currentMultiContacts = new Set();
     for (let gameObj of _0x198534) {
       if (gameObj._bpRot !== gameObj.rotationDegrees || gameObj._bpW !== gameObj.w || gameObj._bpH !== gameObj.h) {
         const rad = gameObj.rotationDegrees * Math.PI / 180;
@@ -5947,6 +5962,9 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             ? this._isPlayerTouchingPortalHitbox(gameObj, pieceWidth, playersY, _broadSize, previousWorldX, previousCollisionWorldY)
             : this._isPlayerTouchingPortalHitbox(gameObj, pieceWidth, playersY, _broadSize);
           if (!_broadPhaseHit) continue;
+        }
+        if ((_colType === jumpPadType || _colType === jumpRingType || this._isPortalCollisionType(_colType)) && this._canMultiActivate(gameObj)) {
+          _currentMultiContacts.add(gameObj._sidewaysSource || gameObj);
         }
         if (_colType === "portal_teleport" && this._ignoreTeleportUntilClear) {
           _touchingTeleportDuringRespawnIgnore = true;
@@ -6311,7 +6329,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
           }
           _currentOrbTouches.add(gameObj);
           if (_orbId === 3643) {
-            if (_needsClick && (gameObj.multiActivate || !this._isObjectActivated(gameObj)) && gameObj._eeTogglePress !== this.p._pressCount) {
+            if (_needsClick && (this._canMultiActivate(gameObj) || !this._isObjectActivated(gameObj)) && gameObj._eeTogglePress !== this.p._pressCount) {
               gameObj._eeTogglePress = this.p._pressCount;
               this._setObjectActivated(gameObj, true);
               if (gameObj.claimTouch) {
@@ -6322,7 +6340,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
             }
             continue;
           }
-          if ((gameObj.multiActivate || !this._isObjectActivated(gameObj)) && _needsClick) {
+          if ((this._canMultiActivate(gameObj) || !this._isObjectActivated(gameObj)) && _needsClick) {
             this._orbpadHitEffect(gameObj, true);
             this._objectGameEvent(gameObj, _colType);
             if (_isDash) {
@@ -7006,6 +7024,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
     this._lastCollisionWorldX = pieceWidth;
     this._lastCollisionWorldY = this.p.y;
     this._touchingOrbObjects = _currentOrbTouches;
+    this._rearmLeftObjects(_currentMultiContacts);
     this.p.wasUpKeyDown = this.p.upKeyDown;
     if (this.p.diedThisFrame == true && window.noClipAccuracy){
       this.noclipStats.deathFrames++;
@@ -7367,6 +7386,7 @@ if (this.p.isFlying || this.p.isUfo || this.p.isSwing) {
   }
   reset() {
     this._touchingOrbObjects.clear();
+    this._multiContacts.clear();
     this._iconEffectBoostTrail = false;
     this._shipFireSprite?.setVisible(false);
     this._cleanupExplosion();
