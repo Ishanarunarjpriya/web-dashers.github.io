@@ -2357,7 +2357,7 @@ class GameScene extends UIScene {
     const level = this._level;
     const edgePos = gid => {
       if (!(gid > 0)) return null;
-      const guide = level._cameraGuides?.get(gid);
+      const guide = level._cameraGuidePos(gid);
       if (guide) return guide;
       const c = level._getGroupCenter(gid);
       if (!c.cx && !c.cy) return null;
@@ -2389,8 +2389,8 @@ class GameScene extends UIScene {
       if (!st) continue;
       const follow = axis === "x" ? this._cameraX : this._cameraY;
       if (!Number.isFinite(st.last)) st.last = follow;
-      if (!st.exiting) {
-        const guide = this._level._cameraGuides?.get(st.group);
+      if (!st.exiting && (st.trig.follow || !Number.isFinite(st.target))) {
+        const guide = this._level._cameraGuidePos(st.group);
         let gx, gy;
         if (guide) {
           gx = guide.x;
@@ -2416,6 +2416,7 @@ class GameScene extends UIScene {
         if (s >= 1) cam[axis] = null;
       } else {
         value = st.from + (st.target - st.from) * s;
+        if (st.trig.follow) value = st.last + (value - st.last) * Math.min(1, delta / Math.max(1, st.trig.followEasing * s));
       }
       st.last = value;
       if (axis === "x") this._cameraX = value;
