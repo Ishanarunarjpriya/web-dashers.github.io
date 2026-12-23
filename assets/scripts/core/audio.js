@@ -283,6 +283,7 @@ class AudioManager {
     }  
     if (this._music) {
       this._music.stop();
+      this._scene.tweens.killTweensOf(this._music);
       this._music.destroy();
     }
     if (this._shouldUsePracticeSong()) {
@@ -411,6 +412,7 @@ class AudioManager {
   startMenuMusic() {
     if (this._music) {
       this._music.stop();
+      this._scene.tweens.killTweensOf(this._music);
       this._music.destroy();
     }
     this._music = this._scene.sound.add("menu_music", {
@@ -461,6 +463,7 @@ class AudioManager {
   fadeInMusic(durationMillis = 1000) {
     if (this._music) {
       this._music.stop();
+      this._scene.tweens.killTweensOf(this._music);
       this._music.destroy();
     }
     if (this._shouldUsePracticeSong()) {
