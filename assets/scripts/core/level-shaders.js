@@ -1016,7 +1016,7 @@ void main()
       return state ? [(scene._playerWorldX || 0) / 2, (state.y || 0) / 2] : null;
     }
     if (target > 0) {
-      const guide = this._cameraGuides?.get(target);
+      const guide = this._cameraGuidePos(target);
       if (guide) return [guide.x / 2, guide.y / 2];
       const c = this._getGroupCenter(target);
       return [c.cx / 2, (T - c.cy) / 2];
@@ -1055,7 +1055,7 @@ void main()
       x = player._lastScreenX;
       y = player._lastScreenY;
     } else if (target > 0) {
-      const guide = this._cameraGuides?.get(target);
+      const guide = this._cameraGuidePos(target);
       if (guide) {
         x = guide.x - (scene._cameraX || 0);
         y = (T - guide.y) + (scene._cameraY || 0);

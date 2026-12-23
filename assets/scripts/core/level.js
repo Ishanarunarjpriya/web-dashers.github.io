@@ -2107,14 +2107,11 @@ window.LevelObject = class LevelObject {
       let groundTarget = this._groundTargetValue;
       const visualFloorInset = Number.isFinite(Number(this._flyVisualFloorInset)) ? Number(this._flyVisualFloorInset) : 0;
       const visualCeilingInset = Number.isFinite(Number(this._flyVisualCeilingInset)) ? Number(this._flyVisualCeilingInset) : 0;
-      let targetGroundY = 620 - visualFloorInset;
-      let targetCeilingY = 20 + visualCeilingInset;
-      if (this.staticCamera?.y && !this._flyVisualOnly && this._flyFloorY !== null && this._flyCeilingY !== null) {
-        targetGroundY = b(this._flyFloorY) + cameraY;
-        targetCeilingY = b(this._flyCeilingY) + cameraY;
-      }
+      const groundZoom = this.cameraZoom || 1;
+      const targetGroundY = 320 + (300 - visualFloorInset) / groundZoom;
+      const targetCeilingY = 320 - (300 - visualCeilingInset) / groundZoom;
       let groundScreenY = b(0) + cameraY;
-      let ceilingScreenY = 0;
+      let ceilingScreenY = 320 - 320 / groundZoom;
       leftTileIndex = groundScreenY + (targetGroundY - groundScreenY) * groundTarget;
       rightTileIndex = ceilingScreenY + (targetCeilingY - ceilingScreenY) * groundTarget;
       if (leftTileIndex > groundScreenY) {
@@ -2330,15 +2327,27 @@ window.LevelObject = class LevelObject {
       if (this._flyVisualOnly) {
         return 0;
       }
-      return this._flyFloorY;
+      return this._getFlyLimits().floorY;
     } else {
       return 0;
     }
   }
+  _getFlyLimits() {
+    const zoom = this.cameraZoom || 1;
+    const half = (this._flyCeilingY - this._flyFloorY) / 2 / zoom;
+    const camera = this.staticCamera?.y;
+    if (camera && !camera.exiting && this._scene) {
+      const center = this._scene._cameraY + 320 - o;
+      return { floorY: Math.max(0, center - half), ceilingY: center + half };
+    }
+    const floorY = Math.max(0, (this._flyFloorY + this._flyCeilingY) / 2 - half + (this.cameraOffsetY || 0));
+    return { floorY, ceilingY: floorY + half * 2 };
+  }
   getCeilingY() {
     if (this.gameplaySideways) return null;
     if (this._flyCeilingY !== null) {
-      return this._flyCeilingY;
+      if (this._flyVisualOnly || !this._flyGroundActive) return this._flyCeilingY;
+      return this._getFlyLimits().ceilingY;
     } else {
       return null;
     }

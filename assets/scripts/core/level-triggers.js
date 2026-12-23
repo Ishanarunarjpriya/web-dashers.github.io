@@ -126,7 +126,7 @@
     if (String(levelObj.id) === "2016") {
       const groups = String(levelObj._raw?.[57] ?? "").split(".").map(g => parseInt(g, 10)).filter(g => g > 0);
       this._cameraGuides ||= new Map();
-      for (const g of groups) if (!this._cameraGuides.has(g)) this._cameraGuides.set(g, { x: levelObj.x * 2, y: levelObj.y * 2 });
+      for (const g of groups) if (!this._cameraGuides.has(g)) this._cameraGuides.set(g, { x: levelObj.x * 2, y: levelObj.y * 2, groups });
       return;
     }
     if (String(levelObj.id) === "3032") {
@@ -287,6 +287,8 @@
       trig.axis = rawInt(raw, 101);
       trig.exit = rawBool(raw, 110);
       trig.exitInstant = rawBool(raw, 465);
+      trig.follow = rawBool(raw, 212);
+      trig.followEasing = Math.max(1, rawFloat(raw, 213, 1));
     } else if (kind === "cameraZoom") {
       const zoom = rawFloat(raw, 371, 1);
       trig.zoom = zoom <= 0 ? 1 : Math.max(0.4, Math.min(3, zoom));
@@ -852,7 +854,7 @@
         if (trig.exit) {
           if (prev && !prev.exiting) cam[axis] = { ...prev, exiting: true, elapsed: 0, trig, instant: trig.exitInstant };
         } else {
-          cam[axis] = { group: trig.targetGroup, elapsed: 0, trig, exiting: false, from: prev ? prev.last : null };
+          cam[axis] = { group: trig.targetGroup, elapsed: 0, trig, exiting: false, from: prev ? prev.last : null, last: prev?.last };
         }
       }
     } else if (kind === "rotateGameplay") {
@@ -1067,6 +1069,20 @@
       return;
     }
     this._cameraAngleTween = { from: this.cameraAngle, to: target, elapsed: 0, trig };
+  };
+
+  proto._cameraGuidePos = function (gid) {
+    const guide = this._cameraGuides?.get(gid);
+    if (!guide) return null;
+    let x = guide.x;
+    let y = guide.y;
+    for (const g of guide.groups) {
+      const off = this._groupOffsets?.[g];
+      if (!off) continue;
+      x += off.x || 0;
+      y -= off.y || 0;
+    }
+    return { x, y };
   };
 
   proto.getViewPad = function () {

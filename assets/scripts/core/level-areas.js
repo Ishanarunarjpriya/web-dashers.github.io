@@ -122,7 +122,7 @@
       return state ? { x: scene._playerWorldX || 0, y: state.y || 0 } : null;
     }
     if (center > 0) {
-      const guide = this._cameraGuides?.get(center);
+      const guide = this._cameraGuidePos(center);
       if (guide) return guide;
       const c = this._getGroupCenter(center);
       if (!c.cx && !c.cy) return null;
