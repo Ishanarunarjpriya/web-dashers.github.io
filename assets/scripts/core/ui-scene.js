@@ -2480,7 +2480,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
 
     this._iconOverlay = null;
     const _iconCounts = Object.assign(
-      { icon: 485, ship: 169, ball: 119, wave: 96, ufo: 149, robot: 68, spider: 69, swing: 43 },
+      { icon: 485, ship: 169, ball: 119, wave: 96, ufo: 149, robot: 68, spider: 69, swing: 43, jetpack: 8 },
       window.ICON_COUNTS || {}
     );
     const _makeIconFrames = (prefix, count) =>
@@ -2492,6 +2492,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       wave: _makeIconFrames("dart", _iconCounts.wave),
       ufo: _makeIconFrames("bird", _iconCounts.ufo),
       swing: _makeIconFrames("swing", _iconCounts.swing),
+      jetpack: _makeIconFrames("jetpack", _iconCounts.jetpack),
     };
 
     const _selectorParseAnimPair = (value, fallbackX = 0, fallbackY = 0) => {
@@ -2604,6 +2605,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       robot: "currentRobot",
       spider: "currentSpider",
       swing: "currentSwing",
+      jetpack: "currentJetpack",
     };
 
     const _iconAtlas = {
@@ -2615,6 +2617,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       robot: "GJ_GameSheetIcons",
       spider: "GJ_GameSheetIcons",
       swing: "GJ_GameSheetIcons",
+      jetpack: "GJ_GameSheetIcons",
     };
 
     const _tabBtnFrames = {
@@ -2626,6 +2629,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       robot:{ on: "gj_robotBtn_on_001.png", off: "gj_robotBtn_off_001.png" },
       spider:{ on: "gj_spiderBtn_on_001.png", off: "gj_spiderBtn_off_001.png" },
       swing: { on: "gj_swingBtn_on_001.png", off: "gj_swingBtn_off_001.png" },
+      jetpack: { on: "gj_jetpackBtn_on_001.png", off: "gj_jetpackBtn_off_001.png" },
       streak: { on: "gj_streakBtn_on_001.png", off: "gj_streakBtn_off_001.png" },
       explosion: { on: "gj_explosionBtn_on_001.png", off: "gj_explosionBtn_off_001.png" },
     };
@@ -2847,6 +2851,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         robot: { size: 88, y: 0 },
         spider: { size: 100, y: 0 },
         swing: { size: 100, y: 0 },
+        jetpack: { size: 100, y: 0 },
       };
       const _pv = (tab) => previewConfig[tab] || { size: 88, y: 0 };
       const selectedIconGlow = this.add.image(sw / 2, previewY, (_iconAtlas[startTab] || _iconAtlas.icon), null).setScrollFactor(0).setDepth(101.9).setVisible(false);
@@ -3011,7 +3016,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._iconOverlayObjects.push(selectedIconGlow, selectedIconExtra, selectedIcon, selectedIconWhite);
 
       const tabBtnY = containerY - 58;
-      const tabKeys = ["icon", "ship", "ball", "ufo", "wave", "robot", "spider", "swing"];
+      const tabKeys = ["icon", "ship", "ball", "ufo", "wave", "robot", "spider", "swing", "jetpack"];
       const selectorTabs = [...tabKeys, "streak", "explosion"];
       const tabSpacing = 73;
       const tabOffsets = Object.fromEntries(selectorTabs.map((tab, i) => [tab, (i - (selectorTabs.length - 1) / 2) * tabSpacing]));

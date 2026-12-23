@@ -4406,6 +4406,15 @@ window.LevelObject = class LevelObject {
       orbObj.multiActivate = String(levelObj._raw?.[99] ?? levelObj._raw?.["99"] ?? "") === "1";
       orbObj.orbRotation = levelObj.rot || 0;
       orbObj._dashHoldTicks = 0;
+      if (levelObj.id === 1704 || levelObj.id === 1751) {
+        const raw = levelObj._raw || {};
+        orbObj.dash = {
+          angle: ((levelObj.rot || 0) + (levelObj.flipX ? 180 : 0)) * Math.PI / 180,
+          speed: Number(raw[586] ?? 1),
+          endBoost: Number(raw[588] ?? 0),
+          maxTime: Number(raw[590] ?? 0)
+        };
+      }
       if (levelObj.id === 3644) orbObj._raw = levelObj._raw || {};
       if (parseInt(levelObj.id, 10) === 1594) this._setToggleOrbFields?.(orbObj, levelObj._raw || {});
       if (levelObj.id === 3027) {
@@ -4695,6 +4704,7 @@ window.LevelObject = class LevelObject {
     this._colorTriggers.sort((a, b) => a.x - b.x);
     this._enterEffectTriggers.sort((a, b) => a.x - b.x);
     this._moveTriggers.sort((a, b) => a.x - b.x);
+    this._spawnTriggers.sort((a, b) => a.x - b.x);
     this._alphaTriggers.sort((a, b) => a.x - b.x);
     this._rotateTriggers.sort((a, b) => a.x - b.x);
     this._stopTriggers.sort((a, b) => a.x - b.x);
