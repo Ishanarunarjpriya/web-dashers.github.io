@@ -315,7 +315,7 @@ class UIScene extends Phaser.Scene {
 this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFullscreenOff_001.png" : "toggleFullscreenOn_001.png").setScrollFactor(0).setDepth(30).setScale(0.64).setAlpha(0.8).setTint(Phaser.Display.Color.GetColor(255, 255, 255)).setInteractive();
     this._expandHitArea(this._menuFsBtn, 1.5);
     this._makeBouncyButton(this._menuFsBtn, 0.64, () => {
-      const _0x26b7c = !this.scale.isFullscreen;
+      const _0x26b7c = !this.scale.isFullscreen && this.sys.game.device.fullscreen.available;
       this._menuFsBtn.setTexture("GJ_WebSheet", _0x26b7c ? "toggleFullscreenOff_001.png" : "toggleFullscreenOn_001.png");
       this._expandHitArea(this._menuFsBtn, 1.5);
       this._toggleFullscreen();
@@ -5106,7 +5106,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._expandHitArea(_0x426993, 2.5);
       this._pauseContainer.add(_0x426993);
       this._makeBouncyButton(_0x426993, 0.64, () => {
-        const _0x23c9e5 = !this.scale.isFullscreen;
+        const _0x23c9e5 = !this.scale.isFullscreen && this.sys.game.device.fullscreen.available;
         _0x426993.setTexture("GJ_WebSheet", _0x23c9e5 ? "toggleFullscreenOff_001.png" : "toggleFullscreenOn_001.png");
         this._expandHitArea(_0x426993, 2.5);
         this._toggleFullscreen();
@@ -9092,6 +9092,10 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   const _cleanup = () => {
     if (this._keybindsCaptureHandler) { this.input.keyboard.off("keydown", this._keybindsCaptureHandler); this._keybindsCaptureHandler = null; }
     if (this._kbWheelHandler) { this.input.off("wheel", this._kbWheelHandler); this._kbWheelHandler = null; }
+    if (this._kbDragHandlers) {
+      for (const event in this._kbDragHandlers) this.input.off(event, this._kbDragHandlers[event]);
+      this._kbDragHandlers = null;
+    }
     if (this._kbSearchHandler) { this.input.keyboard.off("keydown", this._kbSearchHandler); this._kbSearchHandler = null; }
     this._kbEscape = null;
     if (this._kbSub && this._kbSub.dispose) this._kbSub.dispose();
@@ -9298,6 +9302,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   const _getKeys = (def) => window.keybinds[def.id] ? [...window.keybinds[def.id]] : [...(window._defaultKeybinds[def.id] || [])];
   const _setKeys = (def, keys) => { window.keybinds[def.id] = [...keys]; this._saveKeybinds(); };
 
+  let listDrag = null;
   const _inList = () => {
     const p = this.input.activePointer;
     return p.x >= centerX - listW / 2 && p.x <= centerX + listW / 2 &&
@@ -9328,7 +9333,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     const plusLbl = this.add.bitmapText(cursorX - plusW / 2 + PLUS_TEXT_X, PLUS_TEXT_Y, "bigFont", isCapturing ? "..." : "+", isCapturing ? DOTS_SIZE : PLUS_SIZE).setOrigin(0.5);
     rowCtr.add([plusBg, plusLbl]);
     this._makeCompositeBouncyButton(plusBg, [plusBg, plusLbl], 1, () => {
-      if (keys.length >= MAX_KEYS) return;
+      if (listDrag?.moved || keys.length >= MAX_KEYS) return;
       _openKeybindEdit(def, -1, i);
     }, _inList);
     cursorX -= plusW + BTN_GAP;
@@ -9341,7 +9346,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       const bg = this.add.nineslice(bx, 0, "GJ_button04", null, bw, BTN_H, btn04Border, btn04Border, btn04Border, btn04Border).setOrigin(0.5).setInteractive();
       lbl.setPosition(bx + KEY_TEXT_X, KEY_TEXT_Y);
       rowCtr.add([bg, lbl]);
-      this._makeCompositeBouncyButton(bg, [bg, lbl], 1, () => _openKeybindEdit(def, ki, i), _inList);
+      this._makeCompositeBouncyButton(bg, [bg, lbl], 1, () => { if (!listDrag?.moved) _openKeybindEdit(def, ki, i); }, _inList);
       cursorX -= bw + BTN_GAP;
     }
   };
@@ -9634,6 +9639,26 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
         _updateScroll();
       };
       this.input.on("wheel", this._kbWheelHandler);
+
+      this._kbDragHandlers = {
+        pointerdown: (p) => {
+          if (this._kbSub || !_inList()) return;
+          listDrag = { id: p.id, y: p.y, scroll: scrollY, moved: false };
+        },
+        pointermove: (p) => {
+          if (!listDrag || p.id !== listDrag.id) return;
+          if (!p.isDown) {
+            listDrag = null;
+            return;
+          }
+          if (!listDrag.moved && Math.abs(p.y - listDrag.y) < 10) return;
+          listDrag.moved = true;
+          scrollY = Phaser.Math.Clamp(listDrag.scroll + listDrag.y - p.y, 0, maxScroll);
+          _updateScroll();
+        },
+        pointerup: () => { listDrag = null; }
+      };
+      for (const event in this._kbDragHandlers) this.input.on(event, this._kbDragHandlers[event]);
 
       this._kbEscape = () => {
         if (capture) {
