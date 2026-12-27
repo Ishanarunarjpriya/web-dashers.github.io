@@ -1,4 +1,129 @@
 const MENU_TRANSITION_DURATION = 250;
+(() => {
+  let input = null;
+  let lastValue = "";
+  let session = null;
+  let touchActive = false;
+  let usingTouch = false;
+  let tapX = 0;
+  let tapY = 0;
+  let ignoreBlur = false;
+
+  const sendKey = key => {
+    window.dispatchEvent(new KeyboardEvent("keydown", {
+      key,
+      keyCode: key === "Backspace" ? 8 : key === "Enter" ? 13 : key.toUpperCase().charCodeAt(0),
+      bubbles: true,
+      cancelable: true
+    }));
+  };
+
+  const blurInput = () => {
+    if (!input || document.activeElement !== input) return;
+    ignoreBlur = true;
+    input.blur();
+    ignoreBlur = false;
+  };
+
+  const close = () => {
+    session = null;
+    blurInput();
+  };
+
+  const syncValue = () => {
+    lastValue = String(session.getValue() ?? "");
+    if (input.value !== lastValue) {
+      input.value = lastValue;
+      input.setSelectionRange(lastValue.length, lastValue.length);
+    }
+  };
+
+  const onInput = () => {
+    if (!session) return;
+    const before = [...lastValue];
+    const after = [...input.value];
+    let shared = 0;
+    while (shared < before.length && shared < after.length && before[shared] === after[shared]) shared++;
+    for (let i = shared; i < before.length; i++) sendKey("Backspace");
+    for (const char of after.slice(shared)) sendKey(char);
+    if (session) syncValue();
+  };
+
+  const onKeyDown = event => {
+    event.stopPropagation();
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    if (event.isComposing) return;
+    event.preventDefault();
+    close();
+    if (event.key === "Enter") sendKey("Enter");
+    else window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true }));
+  };
+
+  const onBlur = () => {
+    if (ignoreBlur || !session) return;
+    const { commitOnBlur } = session;
+    session = null;
+    if (commitOnBlur) sendKey("Enter");
+  };
+
+  const createInput = () => {
+    input = document.createElement("input");
+    input.type = "text";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("autocorrect", "off");
+    input.setAttribute("autocapitalize", "off");
+    input.setAttribute("aria-label", "Text input");
+    input.style.cssText = "position:fixed;width:1px;height:1px;padding:0;border:0;outline:0;opacity:0;font-size:16px;caret-color:transparent;pointer-events:none;";
+    input.addEventListener("input", onInput);
+    input.addEventListener("keydown", onKeyDown);
+    input.addEventListener("keyup", event => event.stopPropagation());
+    input.addEventListener("keypress", event => event.stopPropagation());
+    input.addEventListener("blur", onBlur);
+    document.body.appendChild(input);
+  };
+
+  const showKeyboard = () => {
+    if (!input) createInput();
+    blurInput();
+    input.inputMode = session.mode;
+    input.enterKeyHint = session.mode === "search" ? "search" : "done";
+    input.style.left = `${tapX}px`;
+    input.style.top = `${tapY}px`;
+    syncValue();
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(lastValue.length, lastValue.length);
+  };
+
+  window.openMobileKeyboard = (getValue, { mode = "text", commitOnBlur = mode !== "text" && mode !== "search" } = {}) => {
+    if (!usingTouch) return;
+    session = { getValue, mode, commitOnBlur };
+    if (!touchActive) showKeyboard();
+  };
+
+  window.addEventListener("pointerdown", event => {
+    usingTouch = event.pointerType === "touch";
+    if (!usingTouch) {
+      close();
+      return;
+    }
+    touchActive = true;
+    tapX = event.clientX;
+    tapY = event.clientY;
+    session = null;
+  }, true);
+
+  window.addEventListener("touchend", () => {
+    touchActive = false;
+    if (session) showKeyboard();
+    else blurInput();
+  });
+
+  window.addEventListener("touchcancel", () => {
+    touchActive = false;
+    close();
+  });
+})();
 class UIScene extends Phaser.Scene {
   constructor(config) {
     super(config);
@@ -1662,8 +1787,8 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  };
 
  window.addEventListener('keydown', keyHandler);
- nameBox.on('pointerdown', () => { this._activeInput = 'title'; updateDisplay(); });
- descBox.on('pointerdown', () => { this._activeInput = 'desc'; updateDisplay(); });
+ nameBox.on('pointerdown', () => { this._activeInput = 'title'; updateDisplay(); window.openMobileKeyboard(() => level.levelName); });
+ descBox.on('pointerdown', () => { this._activeInput = 'desc'; updateDisplay(); window.openMobileKeyboard(() => level.description || ""); });
 
  const cleanup = () => {
  clearInterval(cursorInterval);
@@ -1963,6 +2088,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       const _focusInput = () => {
         inputFocused = true;
         _startCursorBlink();
+        window.openMobileKeyboard(() => inputText, { mode: "search" });
       };
 
       const _blurInput = () => {
@@ -9270,7 +9396,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   const srchHitZone = this.add.zone(0, 0, listW - 90, SEARCH_BAR_H)
     .setInteractive();
   searchUI.add(srchHitZone);
-  srchHitZone.on("pointerdown", () => { if (searchMode) _srchFocus(); });
+  srchHitZone.on("pointerdown", () => { if (searchMode) { _srchFocus(); window.openMobileKeyboard(() => _srchText, { mode: "search" }); } });
 
   inner.setInteractive(new Phaser.Geom.Rectangle(-panelW / 2, -panelH / 2, panelW, panelH), Phaser.Geom.Rectangle.Contains);
   inner.on("pointerdown", () => { if (typeof _srchBlur === "function") _srchBlur(); });
@@ -9568,7 +9694,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
         }
       };
 
-      const _focusInput = () => { inputFocused = true; _updateInputDisplay(); };
+      const _focusInput = () => { inputFocused = true; _updateInputDisplay(); window.openMobileKeyboard(() => inputText); };
       const _blurInput = () => { inputFocused = false; _updateInputDisplay(); };
 
       const inputHitZone = this.add.zone(barCX, barCY, barW, barH)
@@ -9851,7 +9977,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
         }
       };
 
-      const _focusInput = () => { inputFocused = true; _updateInputDisplay(); };
+      const _focusInput = () => { inputFocused = true; _updateInputDisplay(); window.openMobileKeyboard(() => inputText); };
       const _blurInput = () => { inputFocused = false; _updateInputDisplay(); };
 
       const inputHitZone = this.add.zone(barCX, barCY, barW, barH)
