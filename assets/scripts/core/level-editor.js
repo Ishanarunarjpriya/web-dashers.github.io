@@ -6920,7 +6920,7 @@ class LevelEditor {
         focused = true;
         this._editorTextInputFocused = true;
         render();
-        window.openMobileKeyboard(() => valueText, { mode: "numeric" });
+        window.openMobileKeyboard(() => valueText, { mode: "numeric", commitOnBlur: true });
         stopInputEvent(pointer?.event);
       };
       const isInside = (pointer) => Math.abs(pointer.x - (sw / 2 + x)) <= inputW / 2 && Math.abs(pointer.y - (sh / 2 + 6 + y)) <= (inputH + 4) / 2;
@@ -7295,7 +7295,7 @@ class LevelEditor {
         focused = true;
         this._editorTextInputFocused = true;
         render();
-        window.openMobileKeyboard(() => valueText, { mode: "numeric" });
+        window.openMobileKeyboard(() => valueText, { mode: "numeric", commitOnBlur: true });
         stopInputEvent(pointer?.event);
       };
       const isInside = (pointer) => Math.abs(pointer.x - (sw / 2 + x)) <= inputW / 2 && Math.abs(pointer.y - (sh / 2 + 6 + y)) <= (inputH + 4) / 2;
@@ -7690,7 +7690,7 @@ class LevelEditor {
                     fadeInputFocused = true;
                     this._editorTextInputFocused = true;
                     drawFadeInput();
-                    window.openMobileKeyboard(() => fadeInput, { mode: "decimal" });
+                    window.openMobileKeyboard(() => fadeInput, { mode: "decimal", commitOnBlur: true });
                     stopInputEvent(pointer?.event);
                 });
 
@@ -7730,7 +7730,7 @@ class LevelEditor {
                     targetInputFocused = true;
                     this._editorTextInputFocused = true;
                     drawTargetInput();
-                    window.openMobileKeyboard(() => targetInput, { mode: "numeric" });
+                    window.openMobileKeyboard(() => targetInput, { mode: "numeric", commitOnBlur: true });
                     stopInputEvent(pointer?.event);
                 });
 
@@ -8704,7 +8704,7 @@ class LevelEditor {
         customFocused = true;
         this._editorTextInputFocused = true;
         updateSongUi();
-        window.openMobileKeyboard(() => customInput, { mode: "numeric" });
+        window.openMobileKeyboard(() => customInput, { mode: "numeric", commitOnBlur: true });
         stopInputEvent(pointer?.event);
     };
 

@@ -9,10 +9,12 @@ const MENU_TRANSITION_DURATION = 250;
   let tapY = 0;
   let ignoreBlur = false;
 
+  const KEY_CODES = { Backspace: 8, Enter: 13, Escape: 27 };
+
   const sendKey = key => {
     window.dispatchEvent(new KeyboardEvent("keydown", {
       key,
-      keyCode: key === "Backspace" ? 8 : key === "Enter" ? 13 : key.toUpperCase().charCodeAt(0),
+      keyCode: KEY_CODES[key] ?? key.toUpperCase().charCodeAt(0),
       bubbles: true,
       cancelable: true
     }));
@@ -55,8 +57,7 @@ const MENU_TRANSITION_DURATION = 250;
     if (event.isComposing) return;
     event.preventDefault();
     close();
-    if (event.key === "Enter") sendKey("Enter");
-    else window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true }));
+    sendKey(event.key);
   };
 
   const onBlur = () => {
@@ -95,7 +96,7 @@ const MENU_TRANSITION_DURATION = 250;
     input.setSelectionRange(lastValue.length, lastValue.length);
   };
 
-  window.openMobileKeyboard = (getValue, { mode = "text", commitOnBlur = mode !== "text" && mode !== "search" } = {}) => {
+  window.openMobileKeyboard = (getValue, { mode = "text", commitOnBlur = false } = {}) => {
     if (!usingTouch) return;
     session = { getValue, mode, commitOnBlur };
     if (!touchActive) showKeyboard();
