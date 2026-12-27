@@ -6457,7 +6457,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._reqpopup = null;
     }
   }
-  _showServerErrorPopup(message, titleText = "Server Error") {
+  _showServerErrorPopup(message) {
     if (!this.sys.isActive()) return;
     const W = 450, H = 130;
     if (this._serverErrorPopup && this._serverErrorPopup.scene) {
@@ -6471,7 +6471,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     const bg = this.add.nineslice(0, 0, "GJ_square02", null, W, H, corner, corner, corner, corner).setOrigin(0.5);
     const icon = this.add.image(-W / 2 + 60, -2, "GJ_GameSheet03", "exMark_001.png");
     icon.setScale(80 / Math.max(icon.width, icon.height));
-    const title = this.add.bitmapText(-105, -26, "goldFont", titleText, 30).setOrigin(0, 0.5);
+    const title = this.add.bitmapText(-105, -26, "goldFont", "Server Error", 30).setOrigin(0, 0.5);
     const body = this.add.text(-105, 14, message || "The servers quota has been reached\nfor today. Please try again later.", { // DO YOU UNDERSTAND NOW? DO YOU? DO YOU? STOP MAKING ISSUES ABOUT THE SERVERS NOT WORKING IN THE DISCORD AND GITHUB - SINCERELY, ROOOOOHNANIS
       fontFamily: "Arial",
       fontSize: "18px",
@@ -7914,8 +7914,6 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
   _toggleFullscreen() {
     if (this.scale.isFullscreen) {
       this.scale.stopFullscreen();
-    } else if (!this.sys.game.device.fullscreen.available) {
-      if (!navigator.standalone) this._showServerErrorPopup("Tap Share, then Add to Home Screen,\nto play in fullscreen.", "Fullscreen");
     } else {
       this.scale.startFullscreen();
       try {
