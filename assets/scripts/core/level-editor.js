@@ -4637,6 +4637,7 @@ class LevelEditor {
             inputState.focused = key;
             this._editorTextInputFocused = true;
             renderInputFields();
+            window.openMobileKeyboard(() => inputState.values[key], { mode: key === "hex" ? "text" : "numeric", commitOnBlur: true });
 
             if (pointer && pointer.event) {
                 pointer.event.preventDefault?.();
@@ -5933,6 +5934,7 @@ class LevelEditor {
         focused = true;
         this._editorTextInputFocused = true;
         render();
+        window.openMobileKeyboard(() => valueText, { mode: allowNegative ? "text" : "numeric", commitOnBlur: true });
         stopInputEvent(pointer?.event);
       };
 
@@ -6562,6 +6564,7 @@ class LevelEditor {
         focused = true;
         this._editorTextInputFocused = true;
         render();
+        window.openMobileKeyboard(() => valueText, { mode: allowNegative ? "text" : "numeric", commitOnBlur: true });
         stopInputEvent(pointer?.event);
       };
       const isInside = (pointer) => Math.abs(pointer.x - (sw / 2 + x)) <= inputW / 2 && Math.abs(pointer.y - (sh / 2 + 6 + y)) <= (inputH + 4) / 2;
@@ -6682,6 +6685,7 @@ class LevelEditor {
         focused = true;
         this._editorTextInputFocused = true;
         render();
+        window.openMobileKeyboard(() => textValue, { mode: textMin < 0 ? "text" : "decimal", commitOnBlur: true });
         stopInputEvent(pointer?.event);
       };
       
@@ -6916,6 +6920,7 @@ class LevelEditor {
         focused = true;
         this._editorTextInputFocused = true;
         render();
+        window.openMobileKeyboard(() => valueText, { mode: "numeric" });
         stopInputEvent(pointer?.event);
       };
       const isInside = (pointer) => Math.abs(pointer.x - (sw / 2 + x)) <= inputW / 2 && Math.abs(pointer.y - (sh / 2 + 6 + y)) <= (inputH + 4) / 2;
@@ -7053,6 +7058,7 @@ class LevelEditor {
             this._editorTextInputFocused = true;
 
             render();
+            window.openMobileKeyboard(() => textValue, { mode: min < 0 ? "text" : "decimal", commitOnBlur: true });
             stopInputEvent(pointer?.event);
         };
 
@@ -7289,6 +7295,7 @@ class LevelEditor {
         focused = true;
         this._editorTextInputFocused = true;
         render();
+        window.openMobileKeyboard(() => valueText, { mode: "numeric" });
         stopInputEvent(pointer?.event);
       };
       const isInside = (pointer) => Math.abs(pointer.x - (sw / 2 + x)) <= inputW / 2 && Math.abs(pointer.y - (sh / 2 + 6 + y)) <= (inputH + 4) / 2;
@@ -7683,6 +7690,7 @@ class LevelEditor {
                     fadeInputFocused = true;
                     this._editorTextInputFocused = true;
                     drawFadeInput();
+                    window.openMobileKeyboard(() => fadeInput, { mode: "decimal" });
                     stopInputEvent(pointer?.event);
                 });
 
@@ -7722,6 +7730,7 @@ class LevelEditor {
                     targetInputFocused = true;
                     this._editorTextInputFocused = true;
                     drawTargetInput();
+                    window.openMobileKeyboard(() => targetInput, { mode: "numeric" });
                     stopInputEvent(pointer?.event);
                 });
 
@@ -8128,6 +8137,7 @@ class LevelEditor {
         focused = true;
         this._editorTextInputFocused = true;
         render();
+        window.openMobileKeyboard(() => textValue);
     };
 
     inputHit.on("pointerdown", focusInput);
@@ -8168,6 +8178,7 @@ class LevelEditor {
         }
     };
     window.addEventListener("keydown", this._editorObjectOptionsKeyHandler);
+    window.openMobileKeyboard(() => textValue);
 
     render();
     this._makeEditorOkButton(inner, 0, (panelH / 2) - 48, "OK", () => {
@@ -8693,6 +8704,7 @@ class LevelEditor {
         customFocused = true;
         this._editorTextInputFocused = true;
         updateSongUi();
+        window.openMobileKeyboard(() => customInput, { mode: "numeric" });
         stopInputEvent(pointer?.event);
     };
 
