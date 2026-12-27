@@ -775,6 +775,7 @@ class GameScene extends UIScene {
     this._pauseContainer = null;
     this._sfxVolume = localStorage.getItem("userSfxVol") ?? 1;
     this._initMacroBot();
+    this.input.manager.pointersTotal = 2;
     this.input.on("pointerdown", () => {
       if (!this._menuActive && !this._paused && !this._levelSelectOverlay && !this._levelWon && !window.isEditor) {
         this._pushButton();
@@ -1397,6 +1398,7 @@ class GameScene extends UIScene {
     });
 
     if (window.isEditor) {
+        this.input.manager.pointersTotal = 1;
         this._audio.stopMusic();
         this._cameraX = 0;
         this._cameraY = 0;
