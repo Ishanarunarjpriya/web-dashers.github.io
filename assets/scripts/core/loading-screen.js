@@ -292,12 +292,11 @@ class BootScene extends Phaser.Scene {
       this.load.atlas("GJ_GameSheetEditor", "assets/ui-graphics/sheets/GJ_GameSheetEditor.png", "assets/ui-graphics/sheets/GJ_GameSheetEditor.json");
       this.load.atlas("GJ_GameSheetGlow", "assets/ui-graphics/sheets/GJ_GameSheetGlow.png", "assets/ui-graphics/sheets/GJ_GameSheetGlow.json");
       this.load.atlas("GJ_GameSheetIcons", "assets/ui-graphics/sheets/GJ_GameSheetIcons.png", "assets/ui-graphics/sheets/GJ_GameSheetIcons.json");
-      queueIconAtlases(this, window.iconPreloadAll === false ? getEquippedIconBases() : getAllIconBases());
+      queueIconAtlases(this, window.iconPreloadAll === true ? getAllIconBases() : getEquippedIconBases());
       this.load.atlas("Wavesheet", "assets/ui-graphics/sheets/Wavesheet.png", "assets/ui-graphics/sheets/Wavesheet.json");
       this.load.json("Spider_AnimDesc", "assets/ui-graphics/sheets/Spider_AnimDesc.json");
       this.load.json("Robot_AnimDesc", "assets/ui-graphics/sheets/Robot_AnimDesc.json");
       window.BeastAnim.preload(this);
-      this.load.atlas("GJ_LaunchSheet", "assets/ui-graphics/sheets/GJ_LaunchSheet.png", "assets/ui-graphics/sheets/GJ_LaunchSheet.json");
       this.load.atlas("player_ball_00", "assets/ui-graphics/sheets/player_ball_00.png", "assets/ui-graphics/sheets/player_ball_00.json");
       this.load.atlas("player_dart_00", "assets/ui-graphics/sheets/player_dart_00.png", "assets/ui-graphics/sheets/player_dart_00.json");
       this.load.atlas("CCControlColourPickerSpriteSheet-uhd", "assets/ui-graphics/sheets/CCControlColourPickerSpriteSheet-uhd.png", "assets/ui-graphics/sheets/CCControlColourPickerSpriteSheet-uhd.json");
@@ -354,13 +353,6 @@ class BootScene extends Phaser.Scene {
         if (paddedIndex.length < 2) paddedIndex = "0" + paddedIndex;
         this.load.image("groundSquare_" + paddedIndex + "_001.png", "assets/game-sprites/game-ground/groundSquare_" + i + "_001.png");
         if (index >= 7) this.load.image("groundSquare_" + paddedIndex + "_2_001.png", "assets/game-sprites/game-ground/groundSquare_" + i + "_2_001.png");
-      }
-
-      for (let i = 1; i < 60; i++) {
-        let index = i - 1;
-        i = String(i);
-        if (i.length < 2) i = "0" + i;
-        this.load.image("game_bg_" + index, "assets/game-sprites/game-bg/game_bg_" + i + "_001-hd.png");
       }
 
       this.load.audio("menu_music", "assets/sound/music/menuLoop.mp3");

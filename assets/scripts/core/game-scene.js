@@ -2460,11 +2460,12 @@ class GameScene extends UIScene {
     }
   }
   _stepObjectAnimations(deltaTime) {
+    const level = this._level;
     if (!window.enableLDM) {
       window._animTimer += deltaTime;
-      for (let _as of window._animatedSprites) {
-        if (!_as || !_as.active || !_as.visible) continue;
-        if (_as._eeCulled || (_as.parentContainer && !_as.parentContainer.visible)) continue;
+      level._forEachRuntimeSprite("anim", (_as) => {
+        if (!_as || !_as.active || !_as.visible) return;
+        if (_as._eeCulled || (_as.parentContainer && !_as.parentContainer.visible)) return;
         const _asElapsed = window._animTimer - (_as._lastAnimSwap || 0);
         if (_asElapsed >= _as._animInterval) {
           _as._lastAnimSwap = window._animTimer - (_asElapsed % _as._animInterval);
@@ -2476,22 +2477,22 @@ class GameScene extends UIScene {
             } catch(e){}
           }
         }
-      }
+      });
     } else {
       window._animTimer += deltaTime;
     }
-    if (this._level && this._level._sawSprites && !window.enableLDM) {
+    if (!window.enableLDM) {
       const sawTimer = (window._animTimer || 0) / 1000;
-      for (let _saw of this._level._sawSprites) {
-        if (!_saw || !_saw.active || !_saw.visible) continue;
-        if (_saw._eeCulled || (_saw.parentContainer && !_saw.parentContainer.visible)) continue;
+      level._forEachRuntimeSprite("saw", (_saw) => {
+        if (!_saw || !_saw.active || !_saw.visible) return;
+        if (_saw._eeCulled || (_saw.parentContainer && !_saw.parentContainer.visible)) return;
         const baseSpeed = _saw._Sawrotationspeed ?? 0.0034;
         let sawRotationSpeed = baseSpeed;
         if (_saw._SawRandom1 !== undefined) {
           sawRotationSpeed += Math.sin(sawTimer + _saw._SawRandom1) * (_saw._SawRandom2 || 0);
         }
         _saw.rotation += deltaTime * sawRotationSpeed;
-      }
+      });
     }
   }
   _stepBeastAnimations(deltaTime) {

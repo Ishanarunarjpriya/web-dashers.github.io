@@ -1129,6 +1129,8 @@ window.LevelObject = class LevelObject {
     this._nearbyBuffer = [];
     this._visMinSec = -1;
     this._visMaxSec = -1;
+    this._runtimeBuckets = null;
+    this._ldmEmitters = null;
     this._groundStartScreenY = b(0);
     this._ceilingStartScreenY = 0;
     this._activeStartPosIndex = -1; 
@@ -1592,6 +1594,7 @@ window.LevelObject = class LevelObject {
       return true;
     });
     window._animatedSprites.length = 0;
+    this._invalidateRuntimeIndex();
     this._cullableEmitters = [];
     this._secretCoinRunCollected.clear();
     this._secretCoinCompleted = this._loadSecretCoinProgress();
@@ -4954,6 +4957,7 @@ window.LevelObject = class LevelObject {
     this._sections[_0x4ac40a].push(sliderWidth);
     sliderWidth._eeSectionIndex = _0x4ac40a;
     sliderWidth._eeSpawnOrder = this._spawnOrderCounter++;
+    this._invalidateRuntimeIndex();
     if (sliderWidth._eeZDepth !== undefined) {
       sliderWidth.depth = this._spriteDepth(sliderWidth);
     }
@@ -4999,6 +5003,7 @@ window.LevelObject = class LevelObject {
     this._sections[nextSection] ||= [];
     if (!this._sections[nextSection].includes(sprite)) this._sections[nextSection].push(sprite);
     sprite._eeSectionIndex = nextSection;
+    this._moveRuntimeBucket(sprite, prevSection, nextSection);
     if (this._areaBuckets) this._areaMoveBucket(sprite, prevSection, nextSection);
     (this._colorPendingSprites ||= new Set()).add(sprite);
     if (this._flatDepth) {
@@ -5227,6 +5232,86 @@ window.LevelObject = class LevelObject {
       }
     }
   }
+  _invalidateRuntimeIndex() {
+    this._runtimeBuckets = null;
+    this._ldmEmitters = null;
+  }
+  _moveRuntimeBucket(sprite, from, to) {
+    if (!this._runtimeBuckets || !sprite._eeRuntimeIndexed) return;
+    for (const map of Object.values(this._runtimeBuckets)) {
+      const list = map.get(from);
+      const idx = list ? list.indexOf(sprite) : -1;
+      if (idx === -1) continue;
+      list[idx] = list[list.length - 1];
+      list.pop();
+      const target = map.get(to);
+      if (target) target.push(sprite);
+      else map.set(to, [sprite]);
+    }
+  }
+  _getLdmEmitters() {
+    if (this._ldmEmitters) return this._ldmEmitters;
+    const emitters = [];
+    for (const section of this._sections || []) {
+      for (const obj of section || []) {
+        if (!obj) continue;
+        if (typeof obj.stop === "function") emitters.push(obj);
+        if (!Array.isArray(obj.emitters)) continue;
+        for (const emitter of obj.emitters) {
+          if (typeof emitter?.stop === "function") emitters.push(emitter);
+        }
+      }
+    }
+    this._ldmEmitters = emitters;
+    return emitters;
+  }
+  _getRuntimeBuckets() {
+    if (this._runtimeBuckets) return this._runtimeBuckets;
+    const buckets = {
+      anim: new Map(),
+      saw: new Map(),
+      audio: new Map(),
+      pulse: new Map(),
+      orb: new Map()
+    };
+    const add = (map, spr) => {
+      if (!spr) return;
+      spr._eeRuntimeIndexed = true;
+      const sec = Number.isInteger(spr._eeSectionIndex) ? spr._eeSectionIndex : -1;
+      let list = map.get(sec);
+      if (!list) map.set(sec, (list = []));
+      list.push(spr);
+    };
+    for (const spr of window._animatedSprites) add(buckets.anim, spr);
+    for (const spr of this._sawSprites) add(buckets.saw, spr);
+    for (const spr of this._audioScaleSprites) add(buckets.audio, spr);
+    for (const spr of this._audioPulseSprites) add(buckets.pulse, spr);
+    for (const spr of this._orbSprites) add(buckets.orb, spr);
+    this._runtimeBuckets = buckets;
+    return buckets;
+  }
+  _forEachRuntimeSprite(kind, callback) {
+    const map = this._getRuntimeBuckets()[kind];
+    if (!map.size) return;
+    const minSec = this._visMinSec;
+    const maxSec = this._visMaxSec;
+    const useRange = !window.isEditor && minSec >= 0 && maxSec >= minSec;
+    if (!useRange) {
+      for (const list of map.values()) {
+        for (let i = 0; i < list.length; i++) callback(list[i]);
+      }
+      return;
+    }
+    const unsectioned = map.get(-1);
+    if (unsectioned) {
+      for (let i = 0; i < unsectioned.length; i++) callback(unsectioned[i]);
+    }
+    for (let sec = minSec; sec <= maxSec; sec++) {
+      const list = map.get(sec);
+      if (!list) continue;
+      for (let i = 0; i < list.length; i++) callback(list[i]);
+    }
+  }
   updateVisibility(_0xa5f1e1) {
     this.updateTriggerEditorVisuals();
     if (this._flatDepth && !window.isEditor) this._cullFlatSprites();
@@ -5240,21 +5325,8 @@ window.LevelObject = class LevelObject {
         }
       } catch (e) {}
       try {
-        if (Array.isArray(this._sections)) {
-          for (const sec of this._sections) {
-            if (!Array.isArray(sec)) continue;
-            for (const obj of sec) {
-              if (!obj) continue;
-              try {
-                if (typeof obj.stop === 'function') obj.stop();
-                if (obj.emitters && Array.isArray(obj.emitters)) {
-                  for (const em of obj.emitters) {
-                    try { if (typeof em.stop === 'function') em.stop(); } catch (e) {}
-                  }
-                }
-              } catch (e) {}
-            }
-          }
+        for (const emitter of this._getLdmEmitters()) {
+          try { emitter.stop(); } catch (e) {}
         }
       } catch (e) {}
       try { if (this._glowSprites) for (const g of this._glowSprites) g.setVisible(false); } catch(e) {}
@@ -8094,33 +8166,33 @@ window.LevelObject = class LevelObject {
     const _targetAudioScale = Math.round(Math.min(_maxaudioScale, Math.max(0, _smoothMeter * 0.8)) * 1000) / 1000;
     const _minVisibleX = cameraX - 200;
     const _maxVisibleX = cameraX + viewportWidth + 200;
-    for (let _0x24afdb of this._audioScaleSprites) {
-      if (!_0x24afdb || !_0x24afdb.active) continue;
+    this._forEachRuntimeSprite("audio", (_0x24afdb) => {
+      if (!_0x24afdb || !_0x24afdb.active) return;
       const _worldX = _0x24afdb._eeWorldX;
-      if (Number.isFinite(_worldX) && (_worldX < _minVisibleX || _worldX > _maxVisibleX)) continue;
+      if (Number.isFinite(_worldX) && (_worldX < _minVisibleX || _worldX > _maxVisibleX)) return;
       if (_0x24afdb._eeLastAudioScale !== _targetAudioScale) {
         gdApplyEffectScale(_0x24afdb, _targetAudioScale);
         _0x24afdb._eeLastAudioScale = _targetAudioScale;
       }
-    }
+    });
     const _pulse = Math.round((0.82 + _smoothMeter * 0.25) * 1000) / 1000;
-    for (const spr of this._audioPulseSprites) {
-      if (!spr || !spr.active) continue;
+    this._forEachRuntimeSprite("pulse", (spr) => {
+      if (!spr || !spr.active) return;
       const _worldX = spr._eeWorldX;
-      if (Number.isFinite(_worldX) && (_worldX < _minVisibleX || _worldX > _maxVisibleX)) continue;
-      if (spr._eePulseMult === _pulse) continue;
+      if (Number.isFinite(_worldX) && (_worldX < _minVisibleX || _worldX > _maxVisibleX)) return;
+      if (spr._eePulseMult === _pulse) return;
       spr._eePulseMult = _pulse;
       const effect = spr._eeEffectMult ?? 1;
       spr.setScale((spr._eeObjScaleX ?? 1) * effect * _pulse, (spr._eeObjScaleY ?? 1) * effect * _pulse);
-    }
+    });
     const _now = Date.now();
     const _clickMult = window.orbClickScale || 2.0;
     const _shrinkMs = window.orbClickShrinkTime || 250;
     const _pulseMult = Math.min(2.0, 1 + _smoothMeter * 0.2);
-    for (let _0xOrbSpr of this._orbSprites) {
-      if (!_0xOrbSpr || !_0xOrbSpr.active) continue;
+    this._forEachRuntimeSprite("orb", (_0xOrbSpr) => {
+      if (!_0xOrbSpr || !_0xOrbSpr.active) return;
       const _worldX = _0xOrbSpr._eeWorldX;
-      if (Number.isFinite(_worldX) && (_worldX < _minVisibleX || _worldX > _maxVisibleX)) continue;
+      if (Number.isFinite(_worldX) && (_worldX < _minVisibleX || _worldX > _maxVisibleX)) return;
       const _orbBase = Number(_0xOrbSpr._eeBaseScale) > 0 ? Number(_0xOrbSpr._eeBaseScale) : 0.75;
       const _baseScale = Math.min(_maxaudioScale, _orbBase * _pulseMult);
       let _targetScale = _baseScale;
@@ -8141,7 +8213,7 @@ window.LevelObject = class LevelObject {
         _0xOrbSpr.setScale(_targetScale);
         _0xOrbSpr._eeLastOrbScale = _targetScale;
       }
-    }
+    });
   }
   resetVisibility() {
     this._visMinSec = -1;
