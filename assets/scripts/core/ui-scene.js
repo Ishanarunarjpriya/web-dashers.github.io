@@ -2099,7 +2099,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       };
       const inputHitZone = this.add.zone(
         innerPanelX + innerPanelW / 2, innerPanelY + innerPanelH / 2,
-        innerPanelW, innerPanelH
+        innerPanelW + 20, topPanelH
       ).setScrollFactor(0).setDepth(107).setInteractive();
       inputHitZone.on("pointerdown", () => _focusInput());
 
@@ -9399,7 +9399,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     _srchUpdateDisplay();
   };
 
-  const srchHitZone = this.add.zone(0, 0, listW - 90, SEARCH_BAR_H)
+  const srchHitZone = this.add.zone(0, 0, listW, SEARCH_BAR_H)
     .setInteractive();
   searchUI.add(srchHitZone);
   srchHitZone.on("pointerdown", () => { if (searchMode) { _srchFocus(); window.openMobileKeyboard(() => _srchText, { mode: "search" }); } });
