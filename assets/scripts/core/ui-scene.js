@@ -1369,7 +1369,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         );
         const scroller = this._createScroller({
             get: () => scrollOffsetY,
-            set: setScroll,
+            set: (value) => {
+                scrollOffsetY = value;
+                listContainer.y = tableY + 22 - value;
+            },
             max: getMaxScroll,
             inside: (pointer) => this._editorOverlay && inTable(pointer)
         });
@@ -7145,12 +7148,11 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     let contentHeight = 0, scrollY = 0;
     const _updateNewsScroll = () => {
       const maxScroll = Math.max(0, contentHeight - viewH);
-      scrollY = Phaser.Math.Clamp(scrollY, 0, maxScroll);
       scrollContent.y = -scrollY;
       const trackH = viewH - scrollPad * 2;
       const thumbH = trackH * 0.8;
       scrollThumb.setSize(trackW, thumbH);
-      scrollThumb.y = viewT + scrollPad + (maxScroll > 0 ? (trackH - thumbH) * (scrollY / maxScroll) : 0);
+      scrollThumb.y = viewT + scrollPad + (maxScroll > 0 ? (trackH - thumbH) * Phaser.Math.Clamp(scrollY / maxScroll, 0, 1) : 0);
     };
     this._newsScroll = {
       content: scrollContent,
@@ -7918,9 +7920,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     const _0x3f88a1 = _0x43b461 * (_0x37180a - 1) / 2;
     _0x122213.input.hitArea.setTo(-_0x960250, -_0x3f88a1, _0x46ea45 + _0x960250 * 2, _0x43b461 + _0x3f88a1 * 2);
   }
-  _createScroller({ get, set, max, inside, overscroll = 0 }) {
+  _createScroller({ get, set, max, inside }) {
     const WHEEL_SPEED = 0.35;
     const DRAG_THRESHOLD = 8;
+    const STRETCH = 0.55;
+    const STRETCH_SIZE = 430;
+    const SPRING = 0.011;
     const scrollers = this._scrollers ||= [];
     let position = get();
     let shown = position;
@@ -7929,6 +7934,16 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     let mode = null;
     let drag = null;
     const limit = value => Phaser.Math.Clamp(value, 0, Math.max(0, max()));
+    const stretch = value => {
+      const edge = limit(value);
+      const pull = Math.abs(value - edge) * STRETCH;
+      return max() > 0 ? edge + Math.sign(value - edge) * pull * STRETCH_SIZE / (pull + STRETCH_SIZE) : edge;
+    };
+    const unstretch = value => {
+      const edge = limit(value);
+      const offset = Math.min(Math.abs(value - edge), STRETCH_SIZE - 1);
+      return edge + Math.sign(value - edge) * offset * STRETCH_SIZE / (STRETCH_SIZE - offset) / STRETCH;
+    };
     const sync = () => {
       if (get() === shown) return;
       position = target = shown = get();
@@ -7963,8 +7978,8 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       pointerdown: pointer => {
         if (!canStart(pointer)) return;
         sync();
-        const moved = mode === "fling" && Math.abs(velocity) > 0.05;
-        drag = { pointer, startY: pointer.y, startPosition: position, moved, samples: [] };
+        const moved = mode === "fling" && (Math.abs(velocity) > 0.05 || position !== limit(position));
+        drag = { pointer, startY: pointer.y, startPosition: unstretch(position), moved, samples: [] };
         this._scrollDragged = moved;
         velocity = 0;
         mode = null;
@@ -7978,9 +7993,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         }
         drag.samples.push({ time: pointer.moveTime, y: pointer.y });
         if (drag.samples.length > 20) drag.samples.shift();
-        const wanted = drag.startPosition + drag.startY - pointer.y;
-        const edge = limit(wanted);
-        position = edge + Phaser.Math.Clamp((wanted - edge) * 0.5, -overscroll, overscroll);
+        position = stretch(drag.startPosition + drag.startY - pointer.y);
       },
       pointerup: pointer => {
         if (drag && pointer === drag.pointer) endDrag(true);
@@ -8001,11 +8014,19 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       } else if (mode === "fling") {
         const edge = limit(position);
         if (edge !== position) {
-          velocity = 0;
-          position = edge + (position - edge) * Math.exp(-step / 70);
-          if (Math.abs(position - edge) < 0.3) position = edge;
+          const offset = position - edge;
+          const push = velocity + SPRING * offset;
+          const decay = Math.exp(-SPRING * step);
+          position = edge + (offset + push * step) * decay;
+          velocity = (velocity - SPRING * push * step) * decay;
+          if (Math.abs(position - edge) < 0.3 && Math.abs(velocity) < 0.02) position = edge;
+          if ((position - edge) * offset <= 0) {
+            position = edge;
+            velocity = 0;
+          }
         } else {
-          position = limit(position + velocity * step);
+          position += velocity * step;
+          if (max() <= 0) position = limit(position);
           velocity *= Math.exp(-step / 325);
           if (Math.abs(velocity) < 0.02) mode = null;
         }
@@ -9421,7 +9442,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
 
   const _updateScroll = () => {
     listContainer.y = -scrollY;
-    const pct = maxScroll > 0 ? scrollY / maxScroll : 0;
+    const pct = maxScroll > 0 ? Phaser.Math.Clamp(scrollY / maxScroll, 0, 1) : 0;
     thumb.y = listTop + listOffset + pct * (trackH - thumbH);
   };
 
@@ -11615,8 +11636,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       get: () => scrollOffsetY,
       set: _scrollCells,
       max: () => (_lastLevelStrs ? _lastLevelStrs.length : 0) * 180 - (panelH - 33),
-      inside: _inPanel,
-      overscroll: 100
+      inside: _inPanel
     }));
     objects.push({ destroy: () => {
       for (const o of activeCellObjs) if (o && o.destroy) o.destroy();
