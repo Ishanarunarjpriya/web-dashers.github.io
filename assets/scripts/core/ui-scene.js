@@ -1368,28 +1368,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             pointer.x >= tableX && pointer.x <= tableX + tableW &&
             pointer.y >= tableY && pointer.y <= tableY + tableH
         );
-        const onWheel = (pointer, gameObjects, deltaX, deltaY) => {
-            if (!this._editorOverlay || !inTable(pointer)) return;
-            setScroll(scrollOffsetY + deltaY * 0.5);
-        };
-        let isDragging = false;
-        let dragStartY = 0;
-        let dragStartOffset = 0;
-        const onDragStart = (pointer) => {
-            if (!inTable(pointer)) return;
-            isDragging = true;
-            dragStartY = pointer.y;
-            dragStartOffset = scrollOffsetY;
-        };
-        const onDragMove = (pointer) => {
-            if (!isDragging || !pointer.isDown) return;
-            setScroll(dragStartOffset + (dragStartY - pointer.y) * 0.5);
-        };
-        const onDragEnd = () => { isDragging = false; };
-        this.input.on("wheel", onWheel);
-        this.input.on("pointerdown", onDragStart);
-        this.input.on("pointermove", onDragMove);
-        this.input.on("pointerup", onDragEnd);
+        const scroller = this._createScroller({
+            get: () => scrollOffsetY,
+            set: setScroll,
+            max: getMaxScroll,
+            inside: (pointer) => this._editorOverlay && inTable(pointer)
+        });
 
         const cornerBR = this.add.image(sw, sh, "GJ_GameSheet03", "GJ_sideArt_001.png").setScrollFactor(0).setOrigin(1, 1).setFlipX(true);
         const cornerBL = this.add.image(0, sh, "GJ_GameSheet03", "GJ_sideArt_001.png").setScrollFactor(0).setOrigin(0, 1);
@@ -1457,14 +1441,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           this._closeEditorMenu(false, () => this._openCreatorMenu());
         });
 
-        this._editorObjects = [overlay, blocker, container, backBtn, maskShape, {
-            destroy: () => {
-                this.input.off("wheel", onWheel);
-                this.input.off("pointerdown", onDragStart);
-                this.input.off("pointermove", onDragMove);
-                this.input.off("pointerup", onDragEnd);
-            }
-        }];
+        this._editorObjects = [overlay, blocker, container, backBtn, maskShape, scroller];
     };
     this._importGMD = () => {
         const fileInput = document.createElement('input');
@@ -6116,24 +6093,18 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     applyScroll();
     const scrollZone = this.add.zone(scrollAreaX, scrollAreaY, scrollAreaW, scrollAreaH).setInteractive();
     bounceContainer.add(scrollZone);
-    scrollZone.on('wheel', (_p, _dx, deltaY) => {
-      scrollY = Phaser.Math.Clamp(scrollY + deltaY * 0.6, 0, maxScrollDown);
-      applyScroll();
-    });
-
-    let dragStartY = 0;
-    let dragStartScroll = 0;
-    scrollZone.on('pointerdown', (pointer) => {
-      dragStartY = pointer.y;
-      dragStartScroll = scrollY;
-    });
-    scrollZone.on('pointermove', (pointer) => {
-      if (pointer.isDown) {
-        const dy = dragStartY - pointer.y;
-        scrollY = Phaser.Math.Clamp(dragStartScroll + dy, 0, maxScrollDown);
+    const scroller = this._createScroller({
+      get: () => scrollY,
+      set: (value) => {
+        scrollY = value;
         applyScroll();
-      }
+      },
+      max: () => maxScrollDown,
+      inside: (pointer) =>
+        Math.abs(pointer.x - xPos - scrollAreaX) <= scrollAreaW / 2 &&
+        Math.abs(pointer.y - popupHeight - scrollAreaY) <= scrollAreaH / 2
     });
+    this._infoPopup.once("destroy", scroller.destroy);
     this._infoPopupCleanup = () => {
       this.events.off('postupdate', updateMask);
       maskShape.destroy();
@@ -7067,31 +7038,17 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     this._newsRenderPage(0);
 
     const _inBox = (pointer) => pointer.x >= boxL && pointer.x <= boxR && pointer.y >= boxT && pointer.y <= boxB;
-    const _onNewsWheel = (pointer, objs, dx, dy) => {
-      if (!_inBox(pointer)) return;
-      scrollY += dy * 0.5;
-      _updateNewsScroll();
-    };
-    let dragging = false, dragStartY = 0, dragStartScroll = 0;
-    const _onNewsDown = (pointer) => {
-      if (!_inBox(pointer)) return;
-      dragging = true; dragStartY = pointer.y; dragStartScroll = scrollY;
-    };
-    const _onNewsMove = (pointer) => {
-      if (!dragging) return;
-      scrollY = dragStartScroll - (pointer.y - dragStartY);
-      _updateNewsScroll();
-    };
-    const _onNewsUp = () => { dragging = false; };
-    this.input.on("wheel", _onNewsWheel);
-    this.input.on("pointerdown", _onNewsDown);
-    this.input.on("pointermove", _onNewsMove);
-    this.input.on("pointerup", _onNewsUp);
+    const scroller = this._createScroller({
+      get: () => scrollY,
+      set: (value) => {
+        scrollY = value;
+        _updateNewsScroll();
+      },
+      max: () => contentHeight - viewH,
+      inside: _inBox
+    });
     this._newsCleanup = () => {
-      this.input.off("wheel", _onNewsWheel);
-      this.input.off("pointerdown", _onNewsDown);
-      this.input.off("pointermove", _onNewsMove);
-      this.input.off("pointerup", _onNewsUp);
+      scroller.destroy();
       maskShape.destroy();
     };
 
@@ -7806,6 +7763,117 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     const _0x3f88a1 = _0x43b461 * (_0x37180a - 1) / 2;
     _0x122213.input.hitArea.setTo(-_0x960250, -_0x3f88a1, _0x46ea45 + _0x960250 * 2, _0x43b461 + _0x3f88a1 * 2);
   }
+  _createScroller({ get, set, max, inside, overscroll = 0 }) {
+    const WHEEL_SPEED = 0.35;
+    const DRAG_THRESHOLD = 8;
+    const scrollers = this._scrollers ||= [];
+    let position = get();
+    let shown = position;
+    let target = position;
+    let velocity = 0;
+    let mode = null;
+    let drag = null;
+    const limit = value => Phaser.Math.Clamp(value, 0, Math.max(0, max()));
+    const sync = () => {
+      if (get() === shown) return;
+      position = target = shown = get();
+      velocity = 0;
+      mode = drag = null;
+    };
+    const show = () => {
+      if (position === shown) return;
+      set(position);
+      position = shown = get();
+    };
+    const canStart = pointer => !drag && scrollers[scrollers.length - 1] === scroller && inside(pointer);
+    const endDrag = released => {
+      const { samples, pointer } = drag;
+      const now = pointer.upTime;
+      const recent = samples.filter(sample => now - sample.time < 100);
+      const first = recent[0];
+      const last = recent[recent.length - 1];
+      velocity = released && recent.length > 1 && now - last.time < 50 ? (first.y - last.y) / Math.max(1, last.time - first.time) : 0;
+      drag = null;
+      mode = "fling";
+      this._scrollDragged = false;
+    };
+    const handlers = {
+      wheel: (pointer, _objects, _deltaX, deltaY) => {
+        if (!canStart(pointer)) return;
+        sync();
+        if (mode !== "wheel") target = position;
+        mode = "wheel";
+        target = limit(target + deltaY * WHEEL_SPEED);
+      },
+      pointerdown: pointer => {
+        if (!canStart(pointer)) return;
+        sync();
+        const moved = mode === "fling" && Math.abs(velocity) > 0.05;
+        drag = { pointer, startY: pointer.y, startPosition: position, moved, samples: [] };
+        this._scrollDragged = moved;
+        velocity = 0;
+        mode = null;
+      },
+      pointermove: pointer => {
+        if (!drag || pointer !== drag.pointer || !pointer.isDown) return;
+        if (!drag.moved) {
+          if (Math.abs(pointer.y - drag.startY) < DRAG_THRESHOLD) return;
+          drag.moved = this._scrollDragged = true;
+          drag.startY = pointer.y;
+        }
+        drag.samples.push({ time: pointer.moveTime, y: pointer.y });
+        if (drag.samples.length > 20) drag.samples.shift();
+        const wanted = drag.startPosition + drag.startY - pointer.y;
+        const edge = limit(wanted);
+        position = edge + Phaser.Math.Clamp((wanted - edge) * 0.5, -overscroll, overscroll);
+      },
+      pointerup: pointer => {
+        if (drag && pointer === drag.pointer) endDrag(true);
+      },
+      pointerupoutside: pointer => handlers.pointerup(pointer)
+    };
+    const update = (_time, delta) => {
+      sync();
+      if (drag && !drag.pointer.isDown) endDrag(false);
+      const step = Math.min(delta, 50);
+      if (mode === "wheel") {
+        target = limit(target);
+        position += (target - position) * (1 - Math.exp(-step / 60));
+        if (Math.abs(target - position) < 0.3) {
+          position = target;
+          mode = null;
+        }
+      } else if (mode === "fling") {
+        const edge = limit(position);
+        if (edge !== position) {
+          velocity = 0;
+          position = edge + (position - edge) * Math.exp(-step / 70);
+          if (Math.abs(position - edge) < 0.3) position = edge;
+        } else {
+          position = limit(position + velocity * step);
+          velocity *= Math.exp(-step / 325);
+          if (Math.abs(velocity) < 0.02) mode = null;
+        }
+      }
+      show();
+    };
+    const scroller = {
+      destroy: () => {
+        const index = scrollers.indexOf(scroller);
+        if (index === -1) return;
+        scrollers.splice(index, 1);
+        if (drag) this._scrollDragged = false;
+        for (const event in handlers) this.input.off(event, handlers[event]);
+        this.events.off("update", update);
+        this.events.off("shutdown", scroller.destroy);
+      }
+    };
+    scrollers.push(scroller);
+    for (const event in handlers) this.input.on(event, handlers[event]);
+    this.events.on("update", update);
+    this.events.once("shutdown", scroller.destroy);
+    return scroller;
+  }
   _makeBouncyButton(textureX, _0x57b645, _0x2f13d0, _0xda0c21) {
     textureX._bouncyBaseScale = _0x57b645;
     const getBouncyVisualTargets = () => {
@@ -7878,6 +7946,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     textureX.on("pointerup", () => {
       if (textureX._pressed) {
         textureX._pressed = false;
+        if (this._scrollDragged) {
+          resetBouncyTargets(false);
+          return;
+        }
         resetBouncyTargets(true);
         _0x2f13d0?.();
       }
@@ -8620,39 +8692,22 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     this._songsMaskGraphics = songsMaskGraphics;
     let songsScrollY = 0;
     let songsOpening = true;
-    let songsDragStartY = null;
-    let songsDragStartScrollY = 0;
     const songsViewportTop = 110;
     const songsViewportBottom = 540;
     let songsMinScrollY = -220;
-    const clampSongsScroll = (value) => Math.max(songsMinScrollY, Math.min(0, value));
     const updateSongsScroll = () => {
       songsContent.y = songsScrollY;
     };
-    const onSongsWheel = (pointer, gameObjects, deltaX, deltaY) => {
-      if (!this._songslayer || this._songpopupclose || songsOpening) return;
-      songsScrollY = clampSongsScroll(songsScrollY - deltaY * 0.5);
-      updateSongsScroll();
-    };
-    const onSongsPointerDown = (pointer) => {
-      if (!this._songslayer || this._songpopupclose || songsOpening) return;
-      if (pointer.y < songsViewportTop || pointer.y > songsViewportBottom) return;
-      songsDragStartY = pointer.y;
-      songsDragStartScrollY = songsScrollY;
-    };
-    const onSongsPointerMove = (pointer) => {
-      if (songsDragStartY === null || !this._songslayer) return;
-      songsScrollY = clampSongsScroll(songsDragStartScrollY + pointer.y - songsDragStartY);
-      updateSongsScroll();
-    };
-    const onSongsPointerUp = () => {
-      songsDragStartY = null;
-    };
-    this.input.on("wheel", onSongsWheel);
-    this.input.on("pointerdown", onSongsPointerDown);
-    this.input.on("pointermove", onSongsPointerMove);
-    this.input.on("pointerup", onSongsPointerUp);
-    this._songInputHandlers = { onSongsWheel, onSongsPointerDown, onSongsPointerMove, onSongsPointerUp };
+    this._songsScroller = this._createScroller({
+      get: () => -songsScrollY,
+      set: (value) => {
+        songsScrollY = -value;
+        updateSongsScroll();
+      },
+      max: () => -songsMinScrollY,
+      inside: (pointer) => this._songslayer && !this._songpopupclose && !songsOpening &&
+        pointer.y >= songsViewportTop && pointer.y <= songsViewportBottom
+    });
 
     const songsRowPanelTop = 102;
     const songsRowPanelBottom = 528;
@@ -8714,14 +8769,8 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  this._songpopupclose = true;
  const close = () => {
  this._songpopupclose = false;
- const handlers = this._songInputHandlers;
- if (handlers) {
- this.input.off("wheel", handlers.onSongsWheel);
- this.input.off("pointerdown", handlers.onSongsPointerDown);
- this.input.off("pointermove", handlers.onSongsPointerMove);
- this.input.off("pointerup", handlers.onSongsPointerUp);
- this._songInputHandlers = null;
- }
+ this._songsScroller?.destroy();
+ this._songsScroller = null;
  if (this._songsContent) {
  this._songsContent.clearMask(true);
  this._songsContent = null;
@@ -8936,11 +8985,8 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   inner.add(closeBtn);
   const _cleanup = () => {
     if (this._keybindsCaptureHandler) { this.input.keyboard.off("keydown", this._keybindsCaptureHandler); this._keybindsCaptureHandler = null; }
-    if (this._kbWheelHandler) { this.input.off("wheel", this._kbWheelHandler); this._kbWheelHandler = null; }
-    if (this._kbDragHandlers) {
-      for (const event in this._kbDragHandlers) this.input.off(event, this._kbDragHandlers[event]);
-      this._kbDragHandlers = null;
-    }
+    this._kbScroller?.destroy();
+    this._kbScroller = null;
     if (this._kbSearchHandler) { this.input.keyboard.off("keydown", this._kbSearchHandler); this._kbSearchHandler = null; }
     this._kbEscape = null;
     if (this._kbSub && this._kbSub.dispose) this._kbSub.dispose();
@@ -9147,7 +9193,6 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
   const _getKeys = (def) => window.keybinds[def.id] ? [...window.keybinds[def.id]] : [...(window._defaultKeybinds[def.id] || [])];
   const _setKeys = (def, keys) => { window.keybinds[def.id] = [...keys]; this._saveKeybinds(); };
 
-  let listDrag = null;
   const _inList = () => {
     const p = this.input.activePointer;
     return p.x >= centerX - listW / 2 && p.x <= centerX + listW / 2 &&
@@ -9178,7 +9223,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     const plusLbl = this.add.bitmapText(cursorX - plusW / 2 + PLUS_TEXT_X, PLUS_TEXT_Y, "bigFont", isCapturing ? "..." : "+", isCapturing ? DOTS_SIZE : PLUS_SIZE).setOrigin(0.5);
     rowCtr.add([plusBg, plusLbl]);
     this._makeCompositeBouncyButton(plusBg, [plusBg, plusLbl], 1, () => {
-      if (listDrag?.moved || keys.length >= MAX_KEYS) return;
+      if (keys.length >= MAX_KEYS) return;
       _openKeybindEdit(def, -1, i);
     }, _inList);
     cursorX -= plusW + BTN_GAP;
@@ -9191,7 +9236,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       const bg = this.add.nineslice(bx, 0, "GJ_button04", null, bw, BTN_H, btn04Border, btn04Border, btn04Border, btn04Border).setOrigin(0.5).setInteractive();
       lbl.setPosition(bx + KEY_TEXT_X, KEY_TEXT_Y);
       rowCtr.add([bg, lbl]);
-      this._makeCompositeBouncyButton(bg, [bg, lbl], 1, () => { if (!listDrag?.moved) _openKeybindEdit(def, ki, i); }, _inList);
+      this._makeCompositeBouncyButton(bg, [bg, lbl], 1, () => _openKeybindEdit(def, ki, i), _inList);
       cursorX -= bw + BTN_GAP;
     }
   };
@@ -9478,32 +9523,15 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       _refreshTabs();
       _buildList();
 
-      this._kbWheelHandler = (_p, _o, _dx, dy) => {
-        if (!this._keybindsPopup) return;
-        scrollY = Phaser.Math.Clamp(scrollY + dy * 0.8, 0, maxScroll);
-        _updateScroll();
-      };
-      this.input.on("wheel", this._kbWheelHandler);
-
-      this._kbDragHandlers = {
-        pointerdown: (p) => {
-          if (this._kbSub || !_inList()) return;
-          listDrag = { id: p.id, y: p.y, scroll: scrollY, moved: false };
-        },
-        pointermove: (p) => {
-          if (!listDrag || p.id !== listDrag.id) return;
-          if (!p.isDown) {
-            listDrag = null;
-            return;
-          }
-          if (!listDrag.moved && Math.abs(p.y - listDrag.y) < 10) return;
-          listDrag.moved = true;
-          scrollY = Phaser.Math.Clamp(listDrag.scroll + listDrag.y - p.y, 0, maxScroll);
+      this._kbScroller = this._createScroller({
+        get: () => scrollY,
+        set: (value) => {
+          scrollY = value;
           _updateScroll();
         },
-        pointerup: () => { listDrag = null; }
-      };
-      for (const event in this._kbDragHandlers) this.input.on(event, this._kbDragHandlers[event]);
+        max: () => maxScroll,
+        inside: () => this._keybindsPopup && !this._kbSub && _inList()
+      });
 
       this._kbEscape = () => {
         if (capture) {
@@ -10473,39 +10501,22 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     this._statsMaskGraphics = statsMaskGraphics;
     let statsScrollY = 0;
     let statsOpening = true;
-    let statsDragStartY = null;
-    let statsDragStartScrollY = 0;
     const statsViewportTop = 110;
     const statsViewportBottom = 540;
     let statsMinScrollY = -220;
-    const clampStatsScroll = (value) => Math.max(statsMinScrollY, Math.min(0, value));
     const updateStatsScroll = () => {
       statsContent.y = statsScrollY;
     };
-    const onStatsWheel = (pointer, gameObjects, deltaX, deltaY) => {
-      if (!this._statsLayerInternal || this._statsScreenClosing || statsOpening) return;
-      statsScrollY = clampStatsScroll(statsScrollY - deltaY * 0.5);
-      updateStatsScroll();
-    };
-    const onStatsPointerDown = (pointer) => {
-      if (!this._statsLayerInternal || this._statsScreenClosing || statsOpening) return;
-      if (pointer.y < statsViewportTop || pointer.y > statsViewportBottom) return;
-      statsDragStartY = pointer.y;
-      statsDragStartScrollY = statsScrollY;
-    };
-    const onStatsPointerMove = (pointer) => {
-      if (statsDragStartY === null || !this._statsLayerInternal) return;
-      statsScrollY = clampStatsScroll(statsDragStartScrollY + pointer.y - statsDragStartY);
-      updateStatsScroll();
-    };
-    const onStatsPointerUp = () => {
-      statsDragStartY = null;
-    };
-    this.input.on("wheel", onStatsWheel);
-    this.input.on("pointerdown", onStatsPointerDown);
-    this.input.on("pointermove", onStatsPointerMove);
-    this.input.on("pointerup", onStatsPointerUp);
-    this._statsInputHandlers = { onStatsWheel, onStatsPointerDown, onStatsPointerMove, onStatsPointerUp };
+    this._statsScroller = this._createScroller({
+      get: () => -statsScrollY,
+      set: (value) => {
+        statsScrollY = -value;
+        updateStatsScroll();
+      },
+      max: () => -statsMinScrollY,
+      inside: (pointer) => this._statsLayerInternal && !this._statsScreenClosing && !statsOpening &&
+        pointer.y >= statsViewportTop && pointer.y <= statsViewportBottom
+    });
     this.tweens.add({
       targets: this._statsLayerOverlay,
       alpha: 100 / 255,
@@ -10611,14 +10622,8 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
         this._statsLayerInternal.destroy();
         this._statsLayerInternal = null;
       }
-      const handlers = this._statsInputHandlers;
-      if (handlers) {
-        this.input.off("wheel", handlers.onStatsWheel);
-        this.input.off("pointerdown", handlers.onStatsPointerDown);
-        this.input.off("pointermove", handlers.onStatsPointerMove);
-        this.input.off("pointerup", handlers.onStatsPointerUp);
-        this._statsInputHandlers = null;
-      }
+      this._statsScroller?.destroy();
+      this._statsScroller = null;
       this._statsScreenClosing = false;
       if (this._pauseBtn) {
         this.tweens.add({
@@ -11120,9 +11125,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       const rowCenterY = rowY + rowH / 2;
       const cellObjs = [];
       const rx = listLeft;
-      const boundaryTop = _panelBoundaryTop;
-      const boundaryBottom = _panelBoundaryBottom;
-      if (rowIdx > 0 && rowY >= boundaryTop && rowY <= boundaryBottom) {
+      if (rowIdx > 0) {
         const div = this.add.rectangle(rx + panelW / 2, rowY, panelW - 10, 1.5, 0x000000, 0.6)
           .setScrollFactor(0).setDepth(203).setOrigin(0.5, 0.5);
         div.setMask(_panelMask);
@@ -11243,6 +11246,10 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       });
       btn9.on("pointerup", () => {
         if (!btn9._pressed) return;
+        if (this._scrollDragged) {
+          btn9.emit("pointerout");
+          return;
+        }
         btn9._pressed = false;
         this.tweens.killTweensOf(_btnTargets);
         btn9.setScale(_baseScale);
@@ -11437,110 +11444,25 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     prevBtn.on("pointerup", () => { if (!_loading && currentPage > 0) _setPage(currentPage - 1); });
     nextBtn.on("pointerup", () => { if (!_loading) _setPage(currentPage + 1); });
     this._makeBouncyButton(refreshBtn, 1, () => { delete cache[currentPage]; delete _processedCache[currentPage]; _setPage(currentPage); });
-    const _onWheel = (pointer, gameObjects, deltaX, deltaY) => {
-      if (pointer.x < listLeft || pointer.x > listLeft + panelW) return;
-      if (pointer.y < listTop || pointer.y > listTop + panelH) return;
-      const maxScroll = Math.max(0, (_lastLevelStrs ? _lastLevelStrs.length : 0) * 180 - (panelH - 33));
-      const newScrollOffset = Math.max(0, Math.min(scrollOffsetY + deltaY * 0.5, maxScroll));
-      if (newScrollOffset !== scrollOffsetY) {
-        scrollOffsetY = newScrollOffset;
-        for (const o of activeCellObjs) if (o && o.destroy) o.destroy();
-        activeCellObjs = [];
-        if (_lastLevelData) _lastLevelData.forEach((levelData, idx) => {
-          const cellObjs = _buildLevelCell(levelData, idx);
-          activeCellObjs.push(...cellObjs);
-        });
-
-        redrawStripes(scrollOffsetY);
+    const _scrollCells = (value) => {
+      const change = scrollOffsetY - value;
+      scrollOffsetY = value;
+      for (const o of activeCellObjs) {
+        o.y += change;
+        o.visible = o.y > _panelBoundaryTop - 60 && o.y < _panelBoundaryBottom + 60;
       }
-    }; this.input.on("wheel", _onWheel);
-    objects.push({ destroy: () => this.input.off("wheel", _onWheel) });
-    let isDragging = false;
-    let dragStartY = 0;
-    let dragStartScrollOffset = 0;
-    let dragThreshold = 5;
-    let bounceBackTween = null;
-    const onDragStart = (pointer) => {
-      if (pointer.x < listLeft || pointer.x > listLeft + panelW) return;
-      if (pointer.y < listTop || pointer.y > listTop + panelH) return;
-      if (bounceBackTween) {
-        bounceBackTween.destroy();
-        bounceBackTween = null;
-      }
-      isDragging = true;
-      dragStartY = pointer.y;
-      dragStartScrollOffset = scrollOffsetY;
+      redrawStripes(value);
     };
-    const onDragMove = (pointer) => {
-      if (!isDragging || !pointer.isDown) return;
-      if (pointer.x < listLeft || pointer.x > listLeft + panelW) return;
-      if (pointer.y < listTop || pointer.y > listTop + panelH) return;
-      const deltaY = dragStartY - pointer.y;
-      if (Math.abs(deltaY) < dragThreshold) return;
-      const maxScroll = Math.max(0, (_lastLevelStrs ? _lastLevelStrs.length : 0) * 180 - (panelH - 33));
-      let newScrollOffset = dragStartScrollOffset + deltaY * 0.5;
-      const elasticLimit = 100;
-      if (newScrollOffset < -elasticLimit) {
-        newScrollOffset = -elasticLimit;
-      } else if (newScrollOffset > maxScroll + elasticLimit) {
-        newScrollOffset = maxScroll + elasticLimit;
-      }
-      if (newScrollOffset !== scrollOffsetY) {
-        scrollOffsetY = newScrollOffset;
-        for (const o of activeCellObjs) if (o && o.destroy) o.destroy();
-        activeCellObjs = [];
-        if (_lastLevelData) _lastLevelData.forEach((levelData, idx) => {
-          const cellObjs = _buildLevelCell(levelData, idx);
-          activeCellObjs.push(...cellObjs);
-        });
-        redrawStripes(scrollOffsetY);
-      }
-    };
-
-    const onDragEnd = () => {
-      isDragging = false;
-      const maxScroll = Math.max(0, (_lastLevelStrs ? _lastLevelStrs.length : 0) * 180 - (panelH - 33));
-      let targetScrollOffset = scrollOffsetY;
-      if (scrollOffsetY < 0) {
-        targetScrollOffset = 0;
-      } else if (scrollOffsetY > maxScroll) {
-        targetScrollOffset = maxScroll;
-      }
-      if (targetScrollOffset !== scrollOffsetY) {
-        const startOffset = scrollOffsetY;
-        bounceBackTween = this.tweens.add({
-          targets: { scrollOffset: startOffset },
-          scrollOffset: targetScrollOffset,
-          duration: 300,
-          ease: "Quad.Out",
-          onStart: () => {
-            isDragging = false;
-          },
-          onUpdate: () => {
-            scrollOffsetY = bounceBackTween.targets[0].scrollOffset;
-            for (const o of activeCellObjs) if (o && o.destroy) o.destroy();
-            activeCellObjs = [];
-            if (_lastLevelData) _lastLevelData.forEach((levelData, idx) => {
-              const cellObjs = _buildLevelCell(levelData, idx);
-              activeCellObjs.push(...cellObjs);
-            });
-
-            redrawStripes(scrollOffsetY);
-          },
-          onComplete: () => {
-            bounceBackTween = null;
-          }
-        });
-      }
-    };
-
-    this.input.on('pointerdown', onDragStart);
-    this.input.on('pointermove', onDragMove);
-    this.input.on('pointerup', onDragEnd);
-
-    objects.push({ destroy: () => this.input.off('pointerdown', onDragStart) });
-    objects.push({ destroy: () => this.input.off('pointermove', onDragMove) });
-    objects.push({ destroy: () => this.input.off('pointerup', onDragEnd) });
+    const _inPanel = (pointer) =>
+      pointer.x >= listLeft && pointer.x <= listLeft + panelW &&
+      pointer.y >= listTop && pointer.y <= listTop + panelH;
+    objects.push(this._createScroller({
+      get: () => scrollOffsetY,
+      set: _scrollCells,
+      max: () => (_lastLevelStrs ? _lastLevelStrs.length : 0) * 180 - (panelH - 33),
+      inside: _inPanel,
+      overscroll: 100
+    }));
     objects.push({ destroy: () => {
       for (const o of activeCellObjs) if (o && o.destroy) o.destroy();
       activeCellObjs = [];
@@ -11754,17 +11676,12 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       const rowCenterY = _panelBoundaryTop + rowIdx * rowH + rowH / 2 - scrollOffsetY;
       const cellObjs = [];
       const rx = listLeft;
-      if (rowCenterY + rowH / 2 < _panelBoundaryTop || rowCenterY - rowH / 2 > _panelBoundaryBottom) {
-        return cellObjs;
-      }
       if (rowIdx > 0) {
         const divY = _panelBoundaryTop + rowIdx * rowH - scrollOffsetY;
-        if (divY >= _panelBoundaryTop && divY <= _panelBoundaryBottom) {
-          const div = this.add.rectangle(rx + panelW / 2, divY, panelW - 10, 1.5, 0x000000, 0.6)
-            .setScrollFactor(0).setDepth(203).setOrigin(0.5, 0.5);
-          div.setMask(_panelMask);
-          cellObjs.push(div);
-        }
+        const div = this.add.rectangle(rx + panelW / 2, divY, panelW - 10, 1.5, 0x000000, 0.6)
+          .setScrollFactor(0).setDepth(203).setOrigin(0.5, 0.5);
+        div.setMask(_panelMask);
+        cellObjs.push(div);
       }
       const diffIdx = Math.min(diffFrames.length - 1, Math.max(0, levelData.difficulty || 0));
       const _diffSizes = {
@@ -11898,6 +11815,10 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       });
       btn9.on("pointerup", () => {
         if (!btn9._pressed) return;
+        if (this._scrollDragged) {
+          btn9.emit("pointerout");
+          return;
+        }
         btn9._pressed = false;
         this.tweens.killTweensOf(_btnTargets);
         btn9.setScale(_baseScale);
@@ -12038,42 +11959,24 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
         activeCellObjs = [];
       }});
       const _getSavedPageCount = () => Math.min(savedPerPage, savedLevelData.length - currentPage * savedPerPage);
-      const _onWheel = (pointer, gameObjects, deltaX, deltaY) => {
-        if (pointer.x < listLeft || pointer.x > listLeft + panelW) return;
-        if (pointer.y < listTop || pointer.y > listTop + panelH) return;
-        const maxScroll = Math.max(0, _getSavedPageCount() * 180 - (panelH - 33));
-        const newOffset = Math.max(0, Math.min(scrollOffsetY + deltaY * 0.5, maxScroll));
-        if (newOffset !== scrollOffsetY) {
-          scrollOffsetY = newOffset;
-          _rebuildCells();
-          redrawStripes(scrollOffsetY);
+      const _scrollCells = (value) => {
+        const change = scrollOffsetY - value;
+        scrollOffsetY = value;
+        for (const o of activeCellObjs) {
+          o.y += change;
+          o.visible = o.y > _panelBoundaryTop - 60 && o.y < _panelBoundaryBottom + 60;
         }
+        redrawStripes(value);
       };
-      this.input.on("wheel", _onWheel);
-      objects.push({ destroy: () => this.input.off("wheel", _onWheel) });
-      let isDragging = false, dragStartY = 0, dragStartOffset = 0;
-      const onDragStart = (pointer) => {
-        if (pointer.x < listLeft || pointer.x > listLeft + panelW) return;
-        if (pointer.y < listTop || pointer.y > listTop + panelH) return;
-        isDragging = true; dragStartY = pointer.y; dragStartOffset = scrollOffsetY;
-      };
-      const onDragMove = (pointer) => {
-        if (!isDragging || !pointer.isDown) return;
-        const maxScroll = Math.max(0, _getSavedPageCount() * 180 - (panelH - 33));
-        const newOffset = Math.max(0, Math.min(dragStartOffset + (dragStartY - pointer.y) * 0.5, maxScroll));
-        if (newOffset !== scrollOffsetY) {
-          scrollOffsetY = newOffset;
-          _rebuildCells();
-          redrawStripes(scrollOffsetY);
-        }
-      };
-      const onDragEnd = () => { isDragging = false; };
-      this.input.on("pointerdown", onDragStart);
-      this.input.on("pointermove", onDragMove);
-      this.input.on("pointerup", onDragEnd);
-      objects.push({ destroy: () => this.input.off("pointerdown", onDragStart) });
-      objects.push({ destroy: () => this.input.off("pointermove", onDragMove) });
-      objects.push({ destroy: () => this.input.off("pointerup", onDragEnd) });
+      const _inPanel = (pointer) =>
+        pointer.x >= listLeft && pointer.x <= listLeft + panelW &&
+        pointer.y >= listTop && pointer.y <= listTop + panelH;
+      objects.push(this._createScroller({
+        get: () => scrollOffsetY,
+        set: _scrollCells,
+        max: () => _getSavedPageCount() * 180 - (panelH - 33),
+        inside: _inPanel
+      }));
     }
   }
   _closeSavedLevelsScene() {
