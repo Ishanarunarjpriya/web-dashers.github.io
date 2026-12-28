@@ -1873,6 +1873,7 @@ class LevelEditor {
         : objectDef;
 
     const mainSprite = addPreviewSprite(frameName, 0, 0, visualDef, 0);
+    this._level?._fitObjectAnimPart(mainSprite, visualDef, objectDef.gdAnim, previewObj, 0, 0);
 
     if (mainSprite && portalBackSprite) {
         portalBackSprite.x = mainSprite.x;
@@ -1942,6 +1943,7 @@ class LevelEditor {
                 childDef,
                 childDepth
             );
+            this._level?._fitObjectAnimPart(childSprite, childDef, objectDef.gdAnim, previewObj, childDx, childDy);
 
             if (childSprite && childDef.audioScale) {
                 childSprite.setScale(0.1);
@@ -2723,22 +2725,8 @@ class LevelEditor {
         const newestSprites = this._level.objectSprites[newObjectId];
 
         if (newestSprites && newestSprites.length) {
-            const depthBase = {
-                "-5": -12,
-                "-3": -9,
-                "-1": -6,
-                0: 0,
-                1: 3,
-                3: 6,
-                5: 9,
-                7: 10.5,
-                9: 12,
-                11: 13.5
-            };
-
             const finalDepth =
-                (depthBase[clone.zLayer] || 0) +
-                (clone.zOrder * 0.01);
+                window.gdObjectDepth(clone.zLayer, clone.zOrder);
 
             for (const spr of newestSprites) {
                 if (!spr) continue;
@@ -2973,10 +2961,9 @@ class LevelEditor {
     this._level.objectSprites[linkedId] = sprites.filter(spr => spr && !spr._eeGeneratedTeleportExit);
 
     const objectDef = getObjectFromId(enterSaveObj.id);
-    const depthBase = { "-5": -12, "-3": -9, "-1": -6, 0: 0, 1: 3, 3: 6, 5: 9, 7: 10.5, 9: 12, 11: 13.5 };
     const zLayer = enterSaveObj.zLayer || objectDef?.default_z_layer || 0;
     const zOrder = enterSaveObj.zOrder || objectDef?.default_z_order || 0;
-    const objZDepth = (depthBase[zLayer] !== undefined ? depthBase[zLayer] : 0) + zOrder * 0.01;
+    const objZDepth = window.gdObjectDepth(zLayer, zOrder);
     const groupIds = this._getEditorObjectGroupIds ? this._getEditorObjectGroupIds(enterSaveObj) : [];
     const col1 = enterSaveObj.color1 || objectDef?.default_base_color_channel || 0;
 
@@ -3152,22 +3139,8 @@ class LevelEditor {
     const newestSprites = this._level.objectSprites[placedIndex];
 
     if (newestSprites && newestSprites.length) {
-        const depthBase = {
-            "-5": -12,
-            "-3": -9,
-            "-1": -6,
-            0: 0,
-            1: 3,
-            3: 6,
-            5: 9,
-            7: 10.5,
-            9: 12,
-            11: 13.5
-        };
-
         const finalDepth =
-            (depthBase[saveData.zLayer] || 0) +
-            (saveData.zOrder * 0.01);
+            window.gdObjectDepth(saveData.zLayer, saveData.zOrder);
 
         for (const spr of newestSprites) {
             if (!spr) continue;
@@ -5738,19 +5711,7 @@ class LevelEditor {
 
 
   _getEditorZDepth(zLayer, zOrder = 0) {
-    const depthBase = {
-      "-5": -12,
-      "-3": -9,
-      "-1": -6,
-      0: 0,
-      1: 3,
-      3: 6,
-      5: 9,
-      7: 10.5,
-      9: 12,
-      11: 13.5
-    };
-    return (depthBase[zLayer] !== undefined ? depthBase[zLayer] : 0) + zOrder * 0.01;
+    return window.gdObjectDepth(zLayer, zOrder);
   }
 
 

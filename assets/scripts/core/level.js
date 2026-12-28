@@ -979,6 +979,17 @@ function getObjectFromId(id) {
 }
 
 const EMPTY_TRIGGER_LIST = Object.freeze([]);
+const Z_LAYER_DEPTHS = { "-5": -12, "-3": -9, "-1": -6, 0: 0, 1: 3, 3: 6, 5: 9, 7: 10.5, 9: 12, 11: 13.5 };
+window.gdLayerDepth = zLayer => Z_LAYER_DEPTHS[zLayer] ?? 0;
+window.gdObjectDepth = (zLayer, zOrder) => {
+  const order = Number(zOrder) || 0;
+  const linear = order < 0 ? 40 : 50;
+  const room = order < 0 ? 0.08 : 0.24;
+  const extra = Math.max(0, Math.abs(order) - linear);
+  const offset = Math.min(Math.abs(order), linear) * 0.01 + room * extra / (extra + 100);
+  return window.gdLayerDepth(zLayer) + (order < 0 ? -offset : offset);
+};
+
 window.LevelObject = class LevelObject {
   constructor(scene, cameraXRef) {
     this._scene = scene;
@@ -1613,6 +1624,7 @@ window.LevelObject = class LevelObject {
       return true;
     });
     window._animatedSprites.length = 0;
+    this._objectAnims = [];
     this._cullableEmitters = [];
     this._secretCoinRunCollected.clear();
     this._secretCoinCompleted = this._loadSecretCoinProgress();
@@ -2830,10 +2842,9 @@ window.LevelObject = class LevelObject {
       Object.defineProperty(textSprite, "visible", { get: () => false, set: () => {}, configurable: true });
     }
 
-    const depthBase = { "-5": -12, "-3": -9, "-1": -6, 0: 0, 1: 3, 3: 6, 5: 9, 7: 10.5, 9: 12, 11: 13.5 };
-    const zLayer = parseInt(levelObj.zLayer ?? objectDef?.default_z_layer ?? 3, 10) || 0;
-    const zOrder = parseInt(levelObj.zOrder ?? objectDef?.default_z_order ?? 0, 10) || 0;
-    const zDepth = (depthBase[zLayer] ?? 0) + zOrder * 0.001;
+    const zLayer = levelObj.zLayer || (objectDef?.default_z_layer ?? 3);
+    const zOrder = levelObj.zOrder || (objectDef?.default_z_order ?? 0);
+    const zDepth = window.gdObjectDepth(zLayer, zOrder);
     textSprite.setDepth(zDepth);
     textSprite._eeLayer = 1;
     textSprite._eeWorldX = worldX;
@@ -3445,8 +3456,16 @@ window.LevelObject = class LevelObject {
     this.objectSprites[linkedObjectId].push(spr);
   };
 
-  const registerAnimatedSprite = (spr, visualDef) => {
-    if (spr && !window.isEditor && String(levelObj._raw?.[123] ?? "0") === "1" && this._registerTriggerAnim(scene, spr, levelObj)) return;
+  let objectAnimState = null;
+  let triggerAnimSpeed = null;
+  const registerAnimatedSprite = (spr, visualDef, x, y) => {
+    if (spr && visualDef?.gdAnimRole) {
+      objectAnimState = this._registerObjectAnim(scene, spr, visualDef, objectDef.gdAnim, levelObj, x, y, objectAnimState);
+    }
+    if (spr && !window.isEditor && String(levelObj._raw?.[123] ?? "0") === "1") {
+      triggerAnimSpeed ??= Math.abs(window.objectAnimSpeed(levelObj, objectDef.gdAnim));
+      if (this._registerTriggerAnim(scene, spr, objectDef.gdAnim, triggerAnimSpeed)) return;
+    }
     if (!spr || !visualDef?.animFrames?.length) return;
     spr._animFrames = visualDef.animFrames;
     spr._animInterval = visualDef.animInterval || 100;
@@ -3482,8 +3501,7 @@ window.LevelObject = class LevelObject {
       levelObj.zLayer || (objectDef.default_z_layer !== undefined ? objectDef.default_z_layer : 0);
     const zOrd =
       levelObj.zOrder || (objectDef.default_z_order !== undefined ? objectDef.default_z_order : 0);
-    const depthBase = { "-5": -12, "-3": -9, "-1": -6, 0: 0, 1: 3, 3: 6, 5: 9, 7: 10.5, 9: 12, 11: 13.5 };
-    const objZDepth = (depthBase[zLayer] !== undefined ? depthBase[zLayer] : 0) + zOrd * 0.01;
+    const objZDepth = window.gdObjectDepth(zLayer, zOrd);
 
     let col1 = levelObj.color1 || (objectDef.default_base_color_channel !== undefined ? objectDef.default_base_color_channel : 0);
     if (!levelObj.color1 && !this._legacyColorLevel && objectDef.modern_base_color_channel !== undefined) col1 = objectDef.modern_base_color_channel;
@@ -3512,7 +3530,7 @@ window.LevelObject = class LevelObject {
         if (!this._colorChannelSprites[ch]) this._colorChannelSprites[ch] = [];
         this._colorChannelSprites[ch].push(spr);
         if (spr._eeBaseBlend === undefined) spr._eeBaseBlend = spr.blendMode;
-        if (spr._eeLayerBase === undefined) spr._eeLayerBase = depthBase[zLayer] !== undefined ? depthBase[zLayer] : 0;
+        if (spr._eeLayerBase === undefined) spr._eeLayerBase = window.gdLayerDepth(zLayer);
         if ((this._channelBlending && this._channelBlending[ch]) || (ch >= 1005 && ch <= 1007)) {
           spr.setBlendMode(window.S ?? S);
           spr._eeChannelAdditive = true;
@@ -3616,7 +3634,7 @@ window.LevelObject = class LevelObject {
         registerToGroups(sprite, sprite._eeWorldX, sprite._eeBaseY);
       }
 
-      registerAnimatedSprite(sprite, objectDef);
+      registerAnimatedSprite(sprite, objectDef, spriteWorldX, baseY);
 
       if (objectDef && objectDef.type === padType) {
         if (this.objects && this.objects.length) {
@@ -3852,7 +3870,7 @@ window.LevelObject = class LevelObject {
           };
            this._applyVisualProps(scene, childSprite, childDef.frame, childObjectData, childVisualDef);
            childSprite._cantColor = childDef.Cant_Color === true;
-          registerAnimatedSprite(childSprite, childDef);
+          registerAnimatedSprite(childSprite, childDef, spriteWorldX + childDx, baseY + childDy);
           if (childCanColor === true) childSprite._canColor = true;
           
           const showguide = childDef.portalGuide ? (!window.isEditor && window.enablePortalGuide !== false) : true;
@@ -6866,19 +6884,17 @@ window.LevelObject = class LevelObject {
     }
   }
 
-  _registerTriggerAnim(scene, spr, levelObj) {
+  _registerTriggerAnim(scene, spr, spec, speed) {
     const m = /^(.*)_(\d{3})\.png$/.exec(spr.frame?.name || "");
     if (!m) return false;
     const frames = [];
-    for (let i = 1; i < 200; i++) {
+    for (let i = 1; i <= (spec?.count || 199); i++) {
       const name = `${m[1]}_${String(i).padStart(3, "0")}.png`;
       if (!getAtlasFrame(scene, name)) break;
       frames.push(name);
     }
     if (frames.length < 2) return false;
-    const raw = levelObj._raw || {};
-    const speed = String(raw[122] ?? "0") === "1" ? Math.abs(parseFloat(raw[107] ?? 1)) || 1 : 1;
-    spr._eeTrigAnim = { frames, frameTime: 0.05 / speed, playing: false, t: 0 };
+    spr._eeTrigAnim = { frames, frameTime: (spec?.time || 0.05) / speed, playing: false, t: 0 };
     spr.setCrop(0, 0, 0, 0);
     (this._trigAnimSprites ||= []).push(spr);
     return true;

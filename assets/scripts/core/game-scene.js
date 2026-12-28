@@ -2487,6 +2487,7 @@ class GameScene extends UIScene {
   _stepObjectAnimations(deltaTime) {
     if (!window.enableLDM) {
       window._animTimer += deltaTime;
+      this._level?.stepObjectAnims?.(window._animTimer / 1000);
       for (let _as of window._animatedSprites) {
         if (!_as || !_as.active || !_as.visible) continue;
         if (_as._eeCulled || (_as.parentContainer && !_as.parentContainer.visible)) continue;
