@@ -1556,6 +1556,11 @@ class GameScene extends UIScene {
     const p2Disabled = !!this._level?.p2ControlsDisabled;
     if (p1Disabled && (!this._isDual || p2Disabled)) return;
     if (!this._slideIn && !this._state.isDead && !cancelInput) {
+      const sidewaysInput = !!this._level?.gameplaySideways && !this._isDual && !this._inSidewaysStep;
+      if (sidewaysInput) {
+        this._level._sidewaysWorldX = this._playerWorldX;
+        this._swapSidewaysFrame();
+      }
       this._level?.gameEvent?.(69);
       this._state._pressCount = (this._state._pressCount || 0) + 1;
       if (this._state2) this._state2._pressCount = (this._state2._pressCount || 0) + 1;
@@ -1618,6 +1623,7 @@ class GameScene extends UIScene {
         localStorage.setItem("gd_totalJumps", this._totalJumps);
  this._bumpLevelStat("Jumps");
       }
+      if (sidewaysInput && this._inSidewaysStep) this._swapSidewaysFrame();
     }
 
   }
