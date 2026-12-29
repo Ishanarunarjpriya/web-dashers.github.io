@@ -99,8 +99,9 @@
         if (this.level._flatDepth) this.level._flatNeedsSort = true;
       }
       const frame = scene.textures.getFrame(info.atlas, info.frame);
-      this.frameWidth = Math.max(1, frame?.width || 32);
-      this.frameHeight = Math.max(1, frame?.height || 32);
+      this.frameWidth = Math.max(1, frame?.realWidth || 32);
+      this.trimX = frame ? frame.x + frame.width / 2 - frame.realWidth / 2 : 0;
+      this.trimY = frame ? frame.y + frame.height / 2 - frame.realHeight / 2 : 0;
       this.emitter = emitter;
       return true;
     }
@@ -245,9 +246,15 @@
         p.x += p._cx - (this.level.container?.x || 0);
         p.y += p._cy - (this.level.container?.y || 0);
       }
-      p.scaleX = p._size * 2 / this.frameWidth;
-      p.scaleY = p._size * 2 / this.frameHeight;
+      const size = p._size * 2 / this.frameWidth;
+      p.scaleX = size;
+      p.scaleY = size;
       p.rotation = p._spin * DEG;
+      if (this.trimX || this.trimY) {
+        const cos = Math.cos(p.rotation) * size, sin = Math.sin(p.rotation) * size;
+        p.x += this.trimX * cos - this.trimY * sin;
+        p.y += this.trimX * sin + this.trimY * cos;
+      }
       const t = clamp01(p._age / p._life);
       let r = p._r0 + p._dr * t, g = p._g0 + p._dg * t, b = p._b0 + p._db * t;
       if (cfg.uniformColor) {
