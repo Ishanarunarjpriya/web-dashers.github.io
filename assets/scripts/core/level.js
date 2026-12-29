@@ -89,6 +89,28 @@ function _encodeTextObjectString(value) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
  
+const ALWAYS_BLACK_IDS = new Set([
+  62, 63, 64, 65, 66, 296, 297, 398, 399, 446, 447, 670, 720, 738, 768, 825, 991,
+  807, 808, 809, 810, 811, 812, 813, 814, 815, 816, 817, 818, 819, 820, 821, 822, 823, 824,
+  826, 827, 828, 829, 830, 831, 832, 833, 1078, 1079, 1081, 1747, 1748
+]);
+const BG_GLOW_IDS = new Set([
+  88, 89, 98, 177, 178, 179, 183, 184, 185, 186, 187, 188, 397, 398, 399, 675, 676, 677,
+  1619, 1620, 1701, 1702, 1703, 1705, 1706, 1707, 1708, 1709, 1710, 1734, 1735, 1736
+]);
+function playerChannelColor(player) {
+  if (player === 1) return channelHexToRgb(window.mainColor);
+  if (player === 2) return channelHexToRgb(window.secondaryColor);
+  return null;
+}
+function triggerBaseColor(raw) {
+  const player = String(raw?.[15] ?? "0") === "1" ? 1 : String(raw?.[16] ?? "0") === "1" ? 2 : 0;
+  return playerChannelColor(player) || {
+    r: parseInt(raw?.[7] ?? 255, 10),
+    g: parseInt(raw?.[8] ?? 255, 10),
+    b: parseInt(raw?.[9] ?? 255, 10)
+  };
+}
 const LEGACY_COLOR_TRIGGER_CHANNELS = {
   105: 1004,
   221: 1,
@@ -1040,6 +1062,8 @@ window.LevelObject = class LevelObject {
     this._userCoinSlotCount = 0;
     this._sawSprites = [];
     this._glowSpriteKeys = new Set();
+    this._bgGlowSprites = [];
+    this._bgGlowHex = null;
     this._enterEffectTriggers = [];
     this._enterEffectTriggerIdx = 0;
     this._activeEnterEffect = {};
@@ -1855,7 +1879,7 @@ window.LevelObject = class LevelObject {
         }
         if (channelId === 1007) continue;
         if (!isNaN(channelId)) {
-          this._initialColors[channelId] = {
+          this._initialColors[channelId] = playerChannelColor(parseInt(colorProps[4], 10)) || {
             r: parseInt(colorProps[1] || "255", 10),
             g: parseInt(colorProps[2] || "255", 10),
             b: parseInt(colorProps[3] || "255", 10)
@@ -1882,7 +1906,7 @@ window.LevelObject = class LevelObject {
       for (let j = 0; j + 1 < props.length; j += 2) {
         cp[parseInt(props[j], 10)] = props[j + 1];
       }
-      return {
+      return playerChannelColor(parseInt(cp[4], 10)) || {
         r: parseInt(cp[1] || "255", 10),
         g: parseInt(cp[2] || "255", 10),
         b: parseInt(cp[3] || "255", 10)
@@ -2456,7 +2480,7 @@ window.LevelObject = class LevelObject {
       if (blackDefault) {
         sprite.setTint(0);
         sprite._isBlack = true;
-        sprite._canColor = colorData.can_color === true;
+        sprite._canColor = colorData.can_color === true && !ALWAYS_BLACK_IDS.has(parseInt(objectData?.id, 10));
         sprite._blackDefault = sprite._canColor && !(Number(objectData?.color1) > 0);
       }
     }
@@ -2569,7 +2593,7 @@ window.LevelObject = class LevelObject {
       if (blackDefault) {
         glowSprite.setTint(0);
         glowSprite._isBlack = true;
-        glowSprite._canColor = colorSource.can_color === true;
+        glowSprite._canColor = colorSource.can_color === true && !ALWAYS_BLACK_IDS.has(parseInt(objectData?.id, 10));
         glowSprite._blackDefault = glowSprite._canColor && !(Number(objectData?.color1) > 0);
       }
       glowSprite.setBlendMode(Phaser.BlendModes.ADD);
@@ -3008,11 +3032,7 @@ window.LevelObject = class LevelObject {
         uid: linkedObjectId,
         touchTriggered: String(levelObj._raw?.[11] ?? levelObj._raw?.["11"] ?? "0") === "1",
         index: levelObj.id === 29 ? 1000 : 1001,
-        color: {
-          r: parseInt(levelObj._raw[7] ?? 255, 10),
-          g: parseInt(levelObj._raw[8] ?? 255, 10),
-          b: parseInt(levelObj._raw[9] ?? 255, 10)
-        },
+        color: triggerBaseColor(levelObj._raw),
         duration: parseFloat(levelObj._raw[10] ?? 0),
         tintGround: levelObj._raw[14] === "1"
       });
@@ -3076,11 +3096,7 @@ window.LevelObject = class LevelObject {
           uid: linkedObjectId,
           touchTriggered: String(_raw?.[11] ?? _raw?.["11"] ?? "0") === "1",
           index: targetChannel,
-          color: {
-            r: parseInt(_raw[7] ?? 255, 10),
-            g: parseInt(_raw[8] ?? 255, 10),
-            b: parseInt(_raw[9] ?? 255, 10)
-          },
+          color: triggerBaseColor(_raw),
           duration: parseFloat(_raw[10] ?? 0),
           tintGround: _raw[14] === "1",
           blending: String(_raw[17] ?? "0") === "1",
@@ -3506,6 +3522,11 @@ window.LevelObject = class LevelObject {
     let col1 = levelObj.color1 || (objectDef.default_base_color_channel !== undefined ? objectDef.default_base_color_channel : 0);
     if (!levelObj.color1 && !this._legacyColorLevel && objectDef.modern_base_color_channel !== undefined) col1 = objectDef.modern_base_color_channel;
     if (col1 === 0 && (objectDef.type === solidType || objectDef.type === hazardType)) col1 = 1004;
+    let rodBallChannel = 0;
+    if (parseInt(levelObj.id, 10) >= 15 && parseInt(levelObj.id, 10) <= 17) {
+      rodBallChannel = Number(levelObj.color1) > 0 && Number(levelObj.color1) !== 1004 ? Number(levelObj.color1) : 1005;
+      col1 = 0;
+    }
 
     const col2 = levelObj.color2 || (objectDef.default_detail_color_channel !== undefined ? objectDef.default_detail_color_channel : -1);
     const hasDetailChannel = Number(objectDef.default_detail_color_channel) > 0 && Number(col2) > 0;
@@ -3586,6 +3607,7 @@ window.LevelObject = class LevelObject {
       if (orbGlow) {
         orbGlow._eeZDepth = objZDepth - 0.003;
         orbGlow._eeOrigAlpha = orbGlow.alpha ?? 1;
+        if (BG_GLOW_IDS.has(parseInt(levelObj.id, 10))) this._registerBgGlow(orbGlow, -0.2, 0.2);
         registerColor(orbGlow, col1, !!isSawObjectId);
         registerToGroups(orbGlow, worldX, baseY);
         registerObjectSprite(orbGlow);
@@ -3752,29 +3774,7 @@ window.LevelObject = class LevelObject {
         }
       }
 
-      if (orbGlow) this._syncGlowColor(orbGlow, sprite);
-    }
-
-    if (objectDef && (objectDef.type === solidType || objectDef.type === hazardType)) {
-      const overlayFrame = frameName.replace("_001.png", "_2_001.png");
-      const overlaySprite = getAtlasFrame(scene, overlayFrame) ? addImageToScene(scene, spriteWorldX, baseY, overlayFrame) : null;
-
-      if (overlaySprite) {
-        this._applyVisualProps(scene, overlaySprite, overlayFrame, levelObj);
-        this._addVisualSprite(overlaySprite);
-        overlaySprite._eeWorldX = worldX;
-        overlaySprite._eeBaseY = baseY;
-        overlaySprite._eeZDepth = objZDepth + 0.002;
-        overlaySprite._eeOrigAlpha = 1;
-
-        let oc2 = col2;
-        if (oc2 <= 0) oc2 = 2;
-        registerColor(overlaySprite, oc2);
-
-        this._addToSection(overlaySprite);
-        registerToGroups(overlaySprite, worldX, baseY);
-        registerObjectSprite(overlaySprite);
-      }
+      if (orbGlow && !orbGlow._eeBgGlow) this._syncGlowColor(orbGlow, sprite);
     }
 
     if (objectDef.children) {
@@ -3928,7 +3928,7 @@ window.LevelObject = class LevelObject {
             childSprite._Sawoffset = childSprite.rotation - (sprite.rotation || 0);
             issawsprite(childSprite);
           }
-          const childColorChannel = childDef.color_channel !== undefined ? childDef.color_channel : (isDetailChild(childDef) ? Number(col2) : col1);
+          const childColorChannel = rodBallChannel ? rodBallChannel : childDef.color_channel !== undefined ? childDef.color_channel : (isDetailChild(childDef) ? Number(col2) : col1);
           registerColor(childSprite, childColorChannel, !!isSawObjectId);
           this._addToSection(childSprite);
           registerToGroups(childSprite, childWorldX, childBaseY);
@@ -3963,6 +3963,7 @@ window.LevelObject = class LevelObject {
                 issawsprite(childGlowSprite);
               }
               this._syncGlowColor(childGlowSprite, childSprite);
+              if (BG_GLOW_IDS.has(parseInt(levelObj.id, 10))) this._registerBgGlow(childGlowSprite, -0.2, 0.2);
               registerColor(childGlowSprite, childColorChannel, !!isSawObjectId);
               registerToGroups(childGlowSprite, childWorldX, childBaseY);
               registerObjectSprite(childGlowSprite);
@@ -4634,7 +4635,7 @@ window.LevelObject = class LevelObject {
     }
     const partSprites = {};
     const partGlows = {};
-    const beastGlowEnabled = this._hasGlow(objectDef, levelObj);
+    const beastGlowEnabled = String(levelObj._raw?.[96] ?? "0") !== "1";
     for (const tex of Object.keys(groupMap)) {
       const spr = addImageToScene(scene, worldX, baseY, tex);
       if (!spr) continue;
@@ -4669,11 +4670,11 @@ window.LevelObject = class LevelObject {
       if (beastGlowEnabled) {
         const glowSpr = this._addGlowSprite(scene, worldX, baseY, tex, { ...levelObj, rot: 0 }, worldX, null, null, true);
         if (glowSpr) {
+          this._registerBgGlow(glowSpr, -0.3, 0.4);
           glowSpr._eeOrigAlpha = glowSpr.alpha;
           glowSpr._eeZDepth = objZDepth + 0.002;
           glowSpr._beastPartOf = objectId;
           glowSpr._beastManaged = true;
-          registerColor(glowSpr, detailPart ? detailChannel : col1);
           registerToGroups(glowSpr, worldX, baseY);
           partGlows[tex] = glowSpr;
         }
@@ -7708,7 +7709,33 @@ window.LevelObject = class LevelObject {
     }
   }
 
+  _registerBgGlow(glowSprite, satAdd, valAdd) {
+    glowSprite._cantColor = true;
+    glowSprite._eeBgGlow = { h: 0, s: satAdd, v: valAdd, sAdd: true, vAdd: true };
+    this._bgGlowSprites.push(glowSprite);
+    this._bgGlowHex = null;
+  }
+  _updateBgGlow(colorManager) {
+    if (!this._bgGlowSprites?.length) return;
+    const bgHex = colorManager.getHex(fs);
+    if (bgHex === this._bgGlowHex) return;
+    this._bgGlowHex = bgHex;
+    const bg = colorManager.getColor(fs);
+    const tints = new Map();
+    for (const glow of this._bgGlowSprites) {
+      if (!glow.active) continue;
+      const key = glow._eeBgGlow.v;
+      let hex = tints.get(key);
+      if (hex === undefined) {
+        const c = applyChannelHsv(bg, glow._eeBgGlow);
+        hex = (c.r << 16) | (c.g << 8) | c.b;
+        tints.set(key, hex);
+      }
+      glow.setTint(hex);
+    }
+  }
   applyColorChannels(colorManager, onlyVisible = false) {
+    this._updateBgGlow(colorManager);
     if (onlyVisible && this._visMinSec >= 0 && this._visMaxSec >= this._visMinSec) {
       this._applyVisibleColorChannels(colorManager);
       return;
