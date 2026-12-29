@@ -23,11 +23,10 @@
   };
 
   const randomColor = (r, rv, g, gv, b, bv, a, av, sync, out) => {
-    const shared = Math.random() * 2 - 1;
-    const pick = (base, variance) => clamp01(base + variance * (sync ? shared : Math.random() * 2 - 1));
-    out[0] = pick(r, rv);
-    out[1] = pick(g, gv);
-    out[2] = pick(b, bv);
+    const shared = rv * (Math.random() * 2 - 1);
+    out[0] = clamp01(r + shared);
+    out[1] = clamp01(sync ? g + shared : rand(g, gv));
+    out[2] = clamp01(sync ? b + shared : rand(b, bv));
     out[3] = clamp01(rand(a, av));
     return out;
   };
@@ -61,8 +60,12 @@
       this.animateOnTrigger = String(rawValue(raw, 123) ?? "0") === "1";
       this.triggered = false;
       this.grouped = cfg.positionType === 2;
+      this.detailChannel = Number(levelObj.color2) || 0;
+      this.detailHsv = String(rawValue(raw, 42) ?? "0") === "1" && rawValue(raw, 44) ? parseChannelHsv(rawValue(raw, 44)) : null;
       this.emitter = null;
       this.started = false;
+      this.nextPlay = -1;
+      this.firstPlay = true;
       this.frameName = `particle_${String(Math.max(0, cfg.texture | 0)).padStart(2, "0")}_001.png`;
     }
 
@@ -72,14 +75,14 @@
       if (!info) return false;
       const cfg = this.cfg;
       const life = Math.max(0.01, cfg.life);
-      const rate = cfg.emission > 0 ? cfg.emission : Math.max(1, cfg.maxParticles) / life;
+      const max = Math.max(1, cfg.maxParticles | 0);
       const config = {
         frame: info.frame,
         lifespan: { min: Math.max(10, (life - cfg.lifeVar) * 1000), max: Math.max(10, (life + cfg.lifeVar) * 1000) },
         speed: 0,
-        frequency: 1000 / Math.max(0.001, rate),
-        quantity: 1,
-        maxAliveParticles: Math.max(1, cfg.maxParticles | 0),
+        frequency: cfg.emission > 0 ? 1000 / cfg.emission : 0,
+        quantity: cfg.emission > 0 ? 1 : max,
+        maxAliveParticles: max,
         blendMode: cfg.additive ? "ADD" : "NORMAL",
         emitting: false,
         particleClass: GDParticle
@@ -88,200 +91,273 @@
       const emitter = scene.add.particles(0, 0, info.atlas, config);
       emitter._gd = this;
       const container = this.sprite.parentContainer;
-      if (container) container.addAt(emitter, container.getIndex(this.sprite.anchor || this.sprite) + 1);
-      else emitter.setDepth(this.sprite.depth);
-      this.frameWidth = Math.max(1, scene.textures.getFrame(info.atlas, info.frame)?.realWidth || 32);
+      emitter.setDepth(this.sprite.depth);
+      emitter._eeSpawnOrder = this.sprite._eeSpawnOrder;
+      if (container) {
+        const index = container.getIndex(this.sprite);
+        container.addAt(emitter, index < 0 ? container.length : index + 1);
+        if (this.level._flatDepth) this.level._flatNeedsSort = true;
+      }
+      const frame = scene.textures.getFrame(info.atlas, info.frame);
+      this.frameWidth = Math.max(1, frame?.width || 32);
+      this.frameHeight = Math.max(1, frame?.height || 32);
       this.emitter = emitter;
       return true;
     }
 
-    nodeTransform() {
-      const sprite = this.sprite;
-      const node = this._node || (this._node = { rotation: 0, scaleX: 1, scaleY: 1 });
-      node.rotation = sprite.rotation || 0;
-      node.scaleX = Math.abs(sprite.scaleX || 1);
-      node.scaleY = Math.abs(sprite.scaleY || 1);
-      return node;
-    }
-
-    toWorld(x, y, node, useScale) {
-      const lx = (this.flipX ? -x : x) * (useScale ? node.scaleX : 1);
-      const ly = (this.flipY ? -y : y) * (useScale ? node.scaleY : 1);
-      const cos = Math.cos(node.rotation);
-      const sin = Math.sin(node.rotation);
-      const wx = lx * cos + ly * sin;
-      const wy = -lx * sin + ly * cos;
-      this._twX = wx * 2;
-      this._twY = -wy * 2;
-    }
-
-    objectColor() {
+    objectColors() {
       const tint = this.sprite.tintTopLeft ?? 0xffffff;
-      const out = this._objColor || (this._objColor = [0, 0, 0]);
-      out[0] = ((tint >> 16) & 255) / 255;
-      out[1] = ((tint >> 8) & 255) / 255;
-      out[2] = (tint & 255) / 255;
+      const out = this._objColors || (this._objColors = [0, 0, 0, 0, 0, 0]);
+      out[0] = out[3] = ((tint >> 16) & 255) / 255;
+      out[1] = out[4] = ((tint >> 8) & 255) / 255;
+      out[2] = out[5] = (tint & 255) / 255;
+      const colors = this.level._scene._colorManager;
+      if (this.detailChannel > 0 && colors) {
+        let detail = colors.getColor(this.detailChannel);
+        if (this.detailHsv) detail = applyChannelHsv(detail, this.detailHsv);
+        out[3] = detail.r / 255;
+        out[4] = detail.g / 255;
+        out[5] = detail.b / 255;
+      }
       return out;
+    }
+
+    baseAngle() {
+      const cfg = this.cfg;
+      if (this.grouped) return cfg.angle;
+      const source = this.angleSource || this.sprite;
+      const rotation = source.rotation || 0;
+      if (!this.flipX && !this.flipY) return cfg.angle - rotation / DEG;
+      const x = Math.cos(cfg.angle * DEG) * Math.abs(source.scaleX || 1) * (this.flipX ? -1 : 1);
+      const y = Math.sin(cfg.angle * DEG) * Math.abs(source.scaleY || 1) * (this.flipY ? -1 : 1);
+      const cos = Math.cos(rotation), sin = Math.sin(rotation);
+      return Math.atan2(-x * sin + y * cos, x * cos + y * sin) / DEG;
     }
 
     initParticle(p) {
       const cfg = this.cfg;
-      const node = this.nodeTransform();
-      const avgScale = (node.scaleX + node.scaleY) / 2;
-      this.toWorld(rand(0, cfg.posVarX), rand(0, cfg.posVarY), node, true);
-      const ox = this._twX, oy = this._twY;
+      const scale = this.nodeMode ? 1 : Math.abs(this.sprite.scaleX || 1);
       p._ox = p.x;
       p._oy = p.y;
-      p.x += ox;
-      p.y += oy;
-      const angle = rand(cfg.angle, cfg.angleVar) * DEG;
-      this.toWorld(Math.cos(angle), Math.sin(angle), node, false);
-      const dx = this._twX, dy = this._twY;
-      const dirLen = Math.hypot(dx, dy) || 1;
-      p._dirX = dx / dirLen;
-      p._dirY = dy / dirLen;
-      const mirrored = this.flipX !== this.flipY;
+      p._cx = this.level.container?.x || 0;
+      p._cy = this.level.container?.y || 0;
+      p.velocityX = 0;
+      p.velocityY = 0;
+      p._age = 0;
+      p._lx = rand(0, cfg.posVarX) * scale;
+      p._ly = rand(0, cfg.posVarY) * scale;
+      const life = p._life = Math.max(0.0001, (p.life || 1) / 1000);
+      const angle = rand(this.baseAngle(), cfg.angleVar);
+      p._chase = false;
+      p._spin = rand(cfg.startSpin, cfg.startSpinVar);
+      const endSpin = rand(cfg.endSpin, cfg.endSpinVar);
+      p._dSpin = (cfg.spinEqual ? endSpin : endSpin - p._spin) / life;
       if (cfg.emitterMode === 1) {
-        const scale = 2 * avgScale;
-        p._radius0 = Math.max(0, rand(cfg.startRad, cfg.startRadVar)) * scale;
-        p._radius1 = cfg.radEqual || cfg.endRad === -1 ? p._radius0 : Math.max(0, rand(cfg.endRad, cfg.endRadVar)) * scale;
-        p._radAngle = Math.atan2(-p._dirY, p._dirX);
-        p._radSpeed = rand(cfg.rotPerSec, cfg.rotPerSecVar) * DEG * (mirrored ? -1 : 1);
-        p.velocityX = 0;
-        p.velocityY = 0;
+        p._radius = rand(cfg.startRad, cfg.startRadVar);
+        const endRadius = rand(cfg.endRad, cfg.endRadVar);
+        p._dRadius = (cfg.radEqual ? endRadius : endRadius - p._radius) / life;
+        p._radAngle = angle * DEG;
+        p._radSpeed = rand(cfg.rotPerSec, cfg.rotPerSecVar) * DEG;
       } else {
-        const speed = rand(cfg.speed, cfg.speedVar) * 2 * avgScale;
-        p.velocityX = p._dirX * speed;
-        p.velocityY = p._dirY * speed;
-        p._accelRad = rand(cfg.accelRad, cfg.accelRadVar) * 2 * avgScale;
-        p._accelTan = rand(cfg.accelTan, cfg.accelTanVar) * 2 * avgScale * (mirrored ? -1 : 1);
+        const speed = rand(cfg.speed, cfg.speedVar) * scale;
+        p._vx = Math.cos(angle * DEG) * speed;
+        p._vy = Math.sin(angle * DEG) * speed;
+        p._accelRad = rand(cfg.accelRad, cfg.accelRadVar);
+        p._accelTan = rand(cfg.accelTan, cfg.accelTanVar);
       }
-      p._size0 = Math.max(0, rand(cfg.startSize, cfg.startSizeVar));
-      p._size1 = cfg.sizeEqual || cfg.endSize === -1 ? p._size0 : Math.max(0, rand(cfg.endSize, cfg.endSizeVar));
-      p._spin0 = rand(cfg.startSpin, cfg.startSpinVar);
-      p._spin1 = cfg.spinEqual ? p._spin0 : rand(cfg.endSpin, cfg.endSpinVar);
-      p._dirRotation = Math.atan2(p._dirY, p._dirX);
+      if (cfg.rotIsDir || cfg.dynRot) {
+        const direction = cfg.emitterMode !== 1 && (p._vx || p._vy) ? Math.atan2(p._vy, p._vx) / DEG : angle;
+        if (cfg.dynRot) {
+          p._chase = cfg.emitterMode !== 1 || p._radSpeed !== 0;
+          p._chaseOffset = p._spin + 90;
+          p._dSpin = 0;
+        }
+        p._spin += 90 - direction;
+      }
+      p._size = Math.max(0, rand(cfg.startSize, cfg.startSizeVar) * scale);
+      const endSize = cfg.endSize * scale + rand(0, cfg.endSizeVar);
+      p._dSize = (cfg.sizeEqual ? Math.max(endSize, -p._size) : Math.max(0, endSize) - p._size) / life;
+      p._frictionP = rand(cfg.frictionP, cfg.frictionPVar);
+      p._frictionS = rand(cfg.frictionS, cfg.frictionSVar);
+      p._frictionR = rand(cfg.frictionR, cfg.frictionRVar);
       const start = randomColor(cfg.startR, cfg.startRVar, cfg.startG, cfg.startGVar, cfg.startB, cfg.startBVar, cfg.startA, cfg.startAVar, cfg.startRGBSync, this._colorScratch0 || (this._colorScratch0 = [0, 0, 0, 0]));
-      let r0 = start[0], g0 = start[1], b0 = start[2], a0 = start[3];
       const end = randomColor(cfg.endR, cfg.endRVar, cfg.endG, cfg.endGVar, cfg.endB, cfg.endBVar, cfg.endA, cfg.endAVar, cfg.endRGBSync, this._colorScratch1 || (this._colorScratch1 = [0, 0, 0, 0]));
-      let r1 = end[0], g1 = end[1], b1 = end[2], a1 = end[3];
-      if (this.useObjColor || this.uniformObjColor) {
-        const color = this.objectColor();
-        r1 = r0 = color[0];
-        g1 = g0 = color[1];
-        b1 = b0 = color[2];
+      if (this.useObjColor) {
+        const colors = this.objectColors();
+        const startShared = rand(0, cfg.startRVar), endShared = rand(0, cfg.endRVar);
+        start[0] = clamp01(colors[0] + startShared);
+        start[1] = clamp01(colors[1] + (cfg.startRGBSync ? startShared : rand(0, cfg.startGVar)));
+        start[2] = clamp01(colors[2] + (cfg.startRGBSync ? startShared : rand(0, cfg.startBVar)));
+        start[3] = clamp01(rand(this.opacity, cfg.startAVar));
+        end[0] = clamp01(colors[3] + endShared);
+        end[1] = clamp01(colors[4] + (cfg.endRGBSync ? endShared : rand(0, cfg.endGVar)));
+        end[2] = clamp01(colors[5] + (cfg.endRGBSync ? endShared : rand(0, cfg.endBVar)));
       }
-      p._r0 = r0;
-      p._g0 = g0;
-      p._b0 = b0;
-      p._a0 = a0;
-      p._dr = r1 - r0;
-      p._dg = g1 - g0;
-      p._db = b1 - b0;
-      p._da = a1 - a0;
-      p._fadeIn = Math.max(0, rand(cfg.fadeIn, cfg.fadeInVar));
-      p._fadeOut = Math.max(0, rand(cfg.fadeOut, cfg.fadeOutVar));
+      p._r0 = start[0];
+      p._g0 = start[1];
+      p._b0 = start[2];
+      p._a0 = start[3];
+      p._dr = end[0] - start[0];
+      p._dg = end[1] - start[1];
+      p._db = end[2] - start[2];
+      p._da = end[3] - start[3];
+      p._fadeIn = Math.max(0, Math.min(life, rand(cfg.fadeIn, cfg.fadeInVar)));
+      p._fadeOut = Math.max(0, Math.min(life - p._fadeIn, rand(cfg.fadeOut, cfg.fadeOutVar)));
       this.stepParticle(p, 0);
     }
 
     stepParticle(p, dt) {
       const cfg = this.cfg;
-      const t = clamp01(p.lifeT ?? 0);
+      const px = p._lx, py = p._ly;
+      p._spin += p._dSpin * dt;
       if (cfg.emitterMode === 1) {
         p._radAngle += p._radSpeed * dt;
-        const radius = p._radius0 + (p._radius1 - p._radius0) * t;
-        p.x = p._ox - Math.cos(p._radAngle) * radius;
-        p.y = p._oy + Math.sin(p._radAngle) * radius;
+        p._radius += p._dRadius * dt;
+        p._lx = -Math.cos(p._radAngle) * p._radius;
+        p._ly = -Math.sin(p._radAngle) * p._radius;
       } else if (dt > 0) {
-        let rx = p.x - p._ox;
-        let ry = p.y - p._oy;
-        const len = Math.hypot(rx, ry);
-        if (len > 0) {
-          rx /= len;
-          ry /= len;
+        const len = Math.hypot(px, py) || 1;
+        const rx = px / len, ry = py / len;
+        p._vx += (rx * p._accelRad - ry * p._accelTan + cfg.gravityX) * dt;
+        p._vy += (ry * p._accelRad + rx * p._accelTan + cfg.gravityY) * dt;
+        p._lx += p._vx * dt;
+        p._ly += p._vy * dt;
+      }
+      if (p._chase && dt > 0 && (p._lx !== px || p._ly !== py)) {
+        let diff = (p._chaseOffset - Math.atan2(p._ly - py, p._lx - px) / DEG - p._spin) % 360;
+        if (diff > 180) diff -= 360;
+        else if (diff < -180) diff += 360;
+        p._spin += cfg.emitterMode === 1 && p._age < 0.1 ? diff : diff * Math.min(1, dt * 10);
+      }
+      p._age += dt;
+      p._size = Math.max(0, p._size + p._dSize * dt);
+      if (dt > 0) {
+        if (p._frictionP && cfg.emitterMode !== 1) {
+          p._vx *= 1 - p._frictionP * dt;
+          p._vy *= 1 - p._frictionP * dt;
         }
-        p.velocityX += (rx * p._accelRad + ry * p._accelTan + this.gravityX) * dt;
-        p.velocityY += (ry * p._accelRad - rx * p._accelTan + this.gravityY) * dt;
+        if (p._frictionS) p._dSize *= 1 - p._frictionS * dt;
+        if (p._frictionR) p._dSpin *= 1 - p._frictionR * dt;
       }
-      const size = p._size0 + (p._size1 - p._size0) * t;
-      const scale = size * 2 / this.frameWidth;
-      p.scaleX = scale;
-      p.scaleY = scale;
-      let rotationDeg = p._spin0 + (p._spin1 - p._spin0) * t;
-      if (cfg.rotIsDir) {
-        const dirRotation = cfg.dynRot && cfg.emitterMode !== 1 && (p.velocityX || p.velocityY)
-          ? Math.atan2(p.velocityY, p.velocityX)
-          : p._dirRotation;
-        rotationDeg = dirRotation / DEG + (cfg.dynRot ? 0 : rotationDeg - p._spin0);
+      p.x = p._ox + p._lx * 2;
+      p.y = p._oy - p._ly * 2;
+      if (cfg.positionType === 0 && !this.nodeMode) {
+        p.x += p._cx - (this.level.container?.x || 0);
+        p.y += p._cy - (this.level.container?.y || 0);
       }
-      p.rotation = rotationDeg * DEG;
-      const r = Math.round(255 * (p._r0 + p._dr * t));
-      const g = Math.round(255 * (p._g0 + p._dg * t));
-      const b = Math.round(255 * (p._b0 + p._db * t));
-      p.tint = (r << 16) | (g << 8) | b;
-      const lifeSeconds = (p.life || 1) / 1000;
-      const age = t * lifeSeconds;
+      p.scaleX = p._size * 2 / this.frameWidth;
+      p.scaleY = p._size * 2 / this.frameHeight;
+      p.rotation = p._spin * DEG;
+      const t = clamp01(p._age / p._life);
+      let r = p._r0 + p._dr * t, g = p._g0 + p._dg * t, b = p._b0 + p._db * t;
+      if (cfg.uniformColor) {
+        const c = this.uniformColors;
+        r = c[0] + (c[3] - c[0]) * t;
+        g = c[1] + (c[4] - c[1]) * t;
+        b = c[2] + (c[5] - c[2]) * t;
+      }
+      p.tint = (Math.round(255 * r) << 16) | (Math.round(255 * g) << 8) | Math.round(255 * b);
       let alpha = p._a0 + p._da * t;
-      if (p._fadeIn > 0) alpha *= clamp01(age / p._fadeIn);
-      if (p._fadeOut > 0) alpha *= clamp01((lifeSeconds - age) / p._fadeOut);
+      if (p._age < p._fadeIn) alpha *= p._age / p._fadeIn;
+      else if (p._life - p._age < p._fadeOut) alpha *= Math.max(0, p._life - p._age) / p._fadeOut;
       p.alpha = clamp01(alpha * this.opacity);
+    }
+
+    isActive() {
+      const sprite = this.sprite;
+      const container = sprite.parentContainer;
+      const pad = 200 + (this.level.getViewPad?.() || 0);
+      const screenX = sprite.x + (this.level.container?.x || 0);
+      if (screenX <= -pad || screenX >= screenWidth + pad) return false;
+      return (!this.animateOnTrigger || this.triggered) && sprite.visible && sprite.active !== false && (container ? container.visible : true);
+    }
+
+    checkReplay() {
+      const cfg = this.cfg;
+      const now = this.level._levelTime || 0;
+      if (this.nextPlay < 0) {
+        this.nextPlay = now + Math.max(0, rand(cfg.respawn, cfg.respawnVar)) + (this.firstPlay ? 0 : cfg.life + cfg.lifeVar + cfg.duration);
+        this.firstPlay = false;
+      }
+      if (this.nextPlay <= now) {
+        this.nextPlay = -1;
+        this.restartPending = true;
+      }
+    }
+
+    play() {
+      const emitter = this.emitter;
+      const cfg = this.cfg;
+      this.started = true;
+      if (cfg.duration === 0) emitter.explode(cfg.emission < 0 ? Math.max(1, cfg.maxParticles | 0) : 1, emitter.particleX || 0, emitter.particleY || 0);
+      else emitter.start();
+      if (this.quickStart) {
+        const time = Math.min(2, Math.max(0.01, cfg.life)) * 1000;
+        const timeScale = emitter.timeScale;
+        emitter.timeScale = 1;
+        emitter.fastForward(time * 0.99, time / 10);
+        emitter.timeScale = timeScale;
+      }
     }
 
     update() {
       const sprite = this.sprite;
-      const container = sprite.parentContainer;
-      const screenX = sprite.x + (this.level.container?.x || 0);
-      const pad = 200;
-      const onScreen = screenX > -pad && screenX < screenWidth + pad;
-      const active = onScreen && (!this.animateOnTrigger || this.triggered) && sprite.visible && sprite.active !== false && (container ? container.visible : true);
-      if (!this.emitter) {
-        if (!active) return;
-        if (!this.create()) return;
-      } else if (!active && !this.emitter.emitting && !this.restartPending && !(this.emitter.alive && this.emitter.alive.length)) {
+      const cfg = this.cfg;
+      const active = this.isActive();
+      const finite = cfg.duration >= 0;
+      if (!active) {
+        this.nextPlay = -1;
+        this.firstPlay = true;
+        if (this.spawned && !this.started) this.dropped = true;
+        const alive = this.emitter?.alive.length;
+        if (!alive) {
+          if (!finite) this.started = false;
+          if (!this.emitter?.emitting) return;
+        }
+      } else if (!this.emitter && !this.create()) {
         return;
       }
-      const node = this.nodeTransform();
-      let gx, gy;
-      if (this.grouped) {
-        this.toWorld(this.cfg.gravityX, this.cfg.gravityY, node, true);
-        gx = this._twX;
-        gy = this._twY;
-      } else {
-        gx = this.cfg.gravityX * 2;
-        gy = -this.cfg.gravityY * 2;
-      }
-      this.gravityX = gx;
-      this.gravityY = gy;
+      const emitter = this.emitter;
+      emitter.timeScale = (window.speedHack || 1) * (this.level.timeWarp || 1);
       this.opacity = clamp01(sprite.alpha ?? 1);
-      if (this.grouped) {
-        this.emitter.setPosition(sprite.x, sprite.y);
-        this.emitter.particleX = 0;
-        this.emitter.particleY = 0;
-      } else {
-        this.emitter.setPosition(0, 0);
-        this.emitter.particleX = sprite.x;
-        this.emitter.particleY = sprite.y;
+      if (cfg.uniformColor) {
+        this.uniformColors = this.uniformObjColor ? this.objectColors() : [cfg.startR, cfg.startG, cfg.startB, cfg.endR, cfg.endG, cfg.endB].map(clamp01);
       }
+      if (this.nodeMode) {
+        emitter.setPosition(sprite.x, sprite.y);
+        emitter.setRotation(sprite.rotation || 0);
+        emitter.setScale(Math.abs(sprite.scaleX || 1) * (this.flipX ? -1 : 1), Math.abs(sprite.scaleY || 1) * (this.flipY ? -1 : 1));
+      } else {
+        emitter.particleX = sprite.x;
+        emitter.particleY = sprite.y;
+      }
+      if (!active) {
+        if (emitter.emitting) emitter.stop();
+        return;
+      }
+      if (finite && !this.animateOnTrigger && !this.spawned) this.checkReplay();
       if (this.restartPending) {
         this.restartPending = false;
-        this.emitter.stop();
-        this.emitter.killAll();
-        this.started = false;
-      }
-      if (active && this.cfg.duration === 0) {
-        if (!this.started) this.emitter.explode(this.cfg.emission < 0 ? Math.max(1, this.cfg.maxParticles | 0) : 1, this.emitter.particleX || 0, this.emitter.particleY || 0);
-        this.started = true;
-      } else if (active && !this.emitter.emitting && !(this.started && this.cfg.duration > 0)) {
-        this.emitter.start();
-        if (this.quickStart && !this.started) this.emitter.fastForward(Math.max(0.01, this.cfg.life + this.cfg.lifeVar) * 1000);
-        this.started = true;
-      } else if (!active && this.emitter.emitting) {
-        this.emitter.stop();
+        emitter.stop();
+        emitter.killAll();
+        this.play();
+      } else if (!finite && !emitter.emitting) {
+        if (this.started) emitter.start();
+        else this.play();
       }
     }
 
     spawnAt(x, y, rotation, scale) {
       const source = this.sprite;
+      const level = this.level;
+      let container = source.parentContainer;
+      if (container && source._eeLayer !== 2) {
+        if (level._flatDepth) container = level._getFlatContainers().normal;
+        else {
+          const home = level._ensureSectionContainer(level._getSectionIndexForWorldX(x));
+          container = source._eeLayer === 0 ? home.additive : home.normal;
+        }
+      }
       const sprite = {
         x, y,
         rotation: (source.rotation || 0) + rotation,
@@ -290,25 +366,31 @@
         alpha: source.alpha,
         tintTopLeft: source.tintTopLeft,
         depth: source.depth,
-        parentContainer: source.parentContainer,
+        _eeSpawnOrder: source._eeSpawnOrder,
+        parentContainer: container,
         visible: true
       };
-      if (sprite.parentContainer) sprite.anchor = source;
       const copy = Object.assign(Object.create(GDParticleSystem.prototype), this, {
         sprite,
+        angleSource: source,
         cfg: this.cfg.duration < 0 ? { ...this.cfg, duration: 0 } : this.cfg,
         emitter: null,
+        spawned: true,
+        quickStart: false,
         started: false,
         triggered: true,
-        restartPending: false,
-        _node: null,
-        _objColor: null
+        restartPending: true,
+        _objColors: null
       });
-      (this.level._spawnedParticles ||= []).push(copy);
+      (level._spawnedParticles ||= []).push(copy);
+    }
+
+    get nodeMode() {
+      return this.grouped || !!this.spawned;
     }
 
     finished() {
-      return this.started && this.emitter && !this.emitter.emitting && this.emitter.getAliveParticleCount() === 0;
+      return this.dropped || this.started && this.emitter && !this.emitter.emitting && this.emitter.getAliveParticleCount() === 0;
     }
 
     destroy() {
@@ -324,6 +406,8 @@
     reset() {
       this.triggered = false;
       this.restartPending = false;
+      this.nextPlay = -1;
+      this.firstPlay = true;
       if (!this.emitter) return;
       this.emitter.stop();
       this.emitter.killAll();
@@ -340,7 +424,7 @@
   proto._registerParticleObject = function (sprite, levelObj) {
     if (window.isEditor || !sprite) return;
     const cfg = parseParticleString(rawValue(levelObj?._raw, 145));
-    if (!cfg) return;
+    if (!cfg || !cfg.emission) return;
     sprite.renderWebGL = () => {};
     sprite.renderCanvas = () => {};
     const system = new GDParticleSystem(this, sprite, levelObj, cfg);
