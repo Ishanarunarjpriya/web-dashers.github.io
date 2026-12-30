@@ -539,6 +539,7 @@ class AudioManager {
   playEffect(soundEffect, volumeObj = {}) {
     if (this._scene.sound.context && this._scene.cache.audio.exists(soundEffect)) {
       const soundObject = this._scene.sound.add(soundEffect);
+      soundObject.once("complete", () => soundObject.destroy());
       const rawBaseVolume = volumeObj && Object.prototype.hasOwnProperty.call(volumeObj, "volume")
         ? Number(volumeObj.volume)
         : 1;
@@ -597,10 +598,14 @@ class AudioManager {
   _setupAnalyser() {
     const audioContext = this._scene.sound.context;
     if (audioContext) {
-      this._analyser = audioContext.createAnalyser();
-      this._analyser.fftSize = 2048;
-      this._meterBuffer = new Float32Array(this._analyser.fftSize);
-      this._scene.sound.masterVolumeNode.connect(this._analyser);
+      const sound = this._scene.sound;
+      if (!sound._meterAnalyser) {
+        sound._meterAnalyser = audioContext.createAnalyser();
+        sound._meterAnalyser.fftSize = 2048;
+        sound.masterVolumeNode.connect(sound._meterAnalyser);
+      }
+      this._analyser = sound._meterAnalyser;
+      if (!this._meterBuffer) this._meterBuffer = new Float32Array(this._analyser.fftSize);
       this._meteringEnabled = true;
     }
   }

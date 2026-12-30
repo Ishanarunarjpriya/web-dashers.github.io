@@ -813,19 +813,27 @@ class GameScene extends UIScene {
     }
 
     this._buildHUD();
-    this.scale.on("enterfullscreen", () => this._onFullscreenChange(true));
-    this.scale.on("leavefullscreen", () => this._onFullscreenChange(false));
+    const onEnterFullscreen = () => this._onFullscreenChange(true);
+    const onLeaveFullscreen = () => this._onFullscreenChange(false);
+    this.scale.on("enterfullscreen", onEnterFullscreen);
+    this.scale.on("leavefullscreen", onLeaveFullscreen);
     this._pendingScreenResize = true;
 
     this._createStartPosGui();
  this._loadKeybinds();
 
-    document.addEventListener("visibilitychange", () => {
+    const onVisibilityChange = () => {
       if (document.hidden) {
         this._audio.pauseMusic();
       } else if (!this._menuActive && !this._paused && !this._state.isDead && !this._levelWon) {
         this._audio.resumeMusic();
       }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    this.events.once("shutdown", () => {
+      this.scale.off("enterfullscreen", onEnterFullscreen);
+      this.scale.off("leavefullscreen", onLeaveFullscreen);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     });
     if (!window.gdorientationchange) {
       window.gdorientationchange = true;

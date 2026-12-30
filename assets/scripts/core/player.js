@@ -691,7 +691,7 @@ class PlayerObject {
     this._createSprites();
     this._hitboxGraphics = scene.add.graphics().setScrollFactor(0).setDepth(20);
     this._initParticles(scene);
-    scene.events.on("shutdown", () => this._cleanupExplosion());
+    scene.events.once("shutdown", () => this._cleanupExplosion());
     this.noclipStats = {
       totalFrames: 0,
       deathFrames: 0,

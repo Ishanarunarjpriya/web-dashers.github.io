@@ -6286,9 +6286,9 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
   }
   _closeInfoPopup() {
     if (this._infoPopup) {
-      if (this._infogoaway) {
-        this._infogoaway();
-        this._infogoaway = null;
+      if (this._infoPopupCleanup) {
+        this._infoPopupCleanup();
+        this._infoPopupCleanup = null;
       }
       this._infoPopup.destroy();
       this._infoPopup = null;
